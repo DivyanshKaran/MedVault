@@ -15,14 +15,14 @@ export const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ENTI
 
 /** heading/paragraphs/button are plain text and are escaped here, so names cannot inject markup. */
 export function renderEmail({ heading, paragraphs, button }) {
-  const body = paragraphs.map((p) => `<p style="color:#374151;font-size:15px;line-height:1.7;margin:0 0 18px">${escapeHtml(p)}</p>`).join('');
-  const cta = button ? `<p style="margin:30px 0"><a href="${escapeHtml(button.url)}" style="background:#7c3aed;color:#fff;padding:14px 36px;text-decoration:none;border-radius:8px;font-weight:600">${escapeHtml(button.label)}</a></p>
-    <p style="color:#9ca3af;font-size:12px">Or open: ${escapeHtml(button.url)}</p>` : '';
-  return `<!DOCTYPE html><html><body style="margin:0;padding:20px;background:#eef2ff;font-family:Arial,Helvetica,sans-serif">
-  <div style="max-width:600px;margin:0 auto;background:#fff;border-radius:12px;overflow:hidden">
-    <div style="background:linear-gradient(135deg,#7c3aed,#10b981);padding:32px 35px"><h1 style="color:#fff;margin:0;font-size:26px">MedVault</h1></div>
-    <div style="padding:35px"><h2 style="color:#1e293b;margin:0 0 18px;font-size:21px">${escapeHtml(heading)}</h2>${body}${cta}</div>
-    <div style="background:#1e1b4b;padding:20px 35px;color:#a5b4fc;font-size:12px">MedVault Healthcare Solutions</div>
+  const body = paragraphs.map((p) => `<p style="color:#1b1f1d;font-size:16px;line-height:1.6;margin:0 0 16px">${escapeHtml(p)}</p>`).join('');
+  const cta = button ? `<p style="margin:28px 0"><a href="${escapeHtml(button.url)}" style="display:inline-block;background:#0b5d43;color:#ffffff;padding:15px 28px;text-decoration:none;border-radius:10px;font-weight:600">${escapeHtml(button.label)}</a></p>
+    <p style="color:#57605b;font-size:13px;word-break:break-all">If the button does not work, open ${escapeHtml(button.url)}</p>` : '';
+  return `<!DOCTYPE html><html lang="en"><body style="margin:0;padding:24px;background:#f3f0e8;font-family:Figtree,'Segoe UI',Arial,sans-serif">
+  <div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden">
+    <div style="background:#0a3328;border-bottom:6px solid #f5b83d;padding:24px 32px;color:#ffffff;font-size:22px;font-weight:700;letter-spacing:-.5px">Ashlar</div>
+    <div style="padding:32px"><h1 style="color:#1b1f1d;margin:0 0 18px;font-size:24px;line-height:1.25;letter-spacing:-.5px">${escapeHtml(heading)}</h1>${body}${cta}</div>
+    <div style="padding:18px 32px;border-top:1px solid #dfe2e0;color:#57605b;font-size:13px">Ashlar is not an emergency service. If a life may be in danger, call 112.</div>
   </div></body></html>`;
 }
 

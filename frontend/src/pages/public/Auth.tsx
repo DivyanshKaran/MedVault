@@ -6,7 +6,7 @@ import { api } from '../../lib/api.ts';
 import { homeFor, safeNext, useAuthActions, useMe, useMeta } from '../../lib/session.tsx';
 import { AccessTable } from '../../ui/AccessTable.tsx';
 import { ErrorNote } from '../../ui/Async.tsx';
-import { Board } from '../../ui/Board.tsx';
+import { LivePanel } from '../../ui/LivePanel.tsx';
 import { Button } from '../../ui/Button.tsx';
 import { TextField, formValues } from '../../ui/Field.tsx';
 import { useToast } from '../../ui/Toast.tsx';
@@ -43,7 +43,7 @@ function Enter({ start }: { start: 'join' | 'login' }) {
           ? 'For patients. It takes a minute, and no doctor sees your records until you allow it.'
           : 'Patients, doctors and administrators all sign in here.'
       }
-      panel={joining ? <OnlyYou /> : <Board rows={5} />}
+      panel={joining ? <OnlyYou /> : <LivePanel rows={5} caption="You hold the key." />}
     >
       <form
         className="stack"

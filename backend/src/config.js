@@ -11,7 +11,7 @@ const schema = z.object({
   APP_ORIGIN: z.url().default('http://localhost:5173').transform((v) => new URL(v).origin),
   DB_HOST: z.string().default('127.0.0.1'),
   DB_PORT: z.coerce.number().int().default(3306),
-  DB_USER: z.string().default('medvault'),
+  DB_USER: z.string().default('ashlar'),
   DB_PASSWORD: z.string().default(''),
   DB_NAME: z.string().default('medval_db'),
   DB_SSL: bool.default(false),

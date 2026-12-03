@@ -1,94 +1,78 @@
-import { ArrowRight, Check, MagnifyingGlass } from '@phosphor-icons/react';
+import { ArrowRight, Check, LockKey, LockKeyOpen, MagnifyingGlass } from '@phosphor-icons/react';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { api } from '../../lib/api.ts';
+import { useSeen } from '../../lib/seen.ts';
 import { useNow } from '../../lib/session.tsx';
-import { addDays, fmtLongDay, fmtTime } from '../../lib/time.ts';
 import type { Facet } from '../../lib/types.ts';
 import { AccessTable } from '../../ui/AccessTable.tsx';
-import { Board } from '../../ui/Board.tsx';
-import { SlotField } from '../../ui/Brand.tsx';
+import { useDoctors } from '../../ui/Board.tsx';
+import { BlockMark } from '../../ui/BlockMark.tsx';
 import { ButtonLink } from '../../ui/Button.tsx';
 import { Calendar } from '../../ui/Calendar.tsx';
-import { DateBox } from '../../ui/DateBox.tsx';
-import { Portrait } from '../../ui/Portrait.tsx';
-import { VisitStatus } from '../../ui/Status.tsx';
+import { LivePanel } from '../../ui/LivePanel.tsx';
+import { PaintWeek } from '../../ui/PaintWeek.tsx';
+import { QUESTIONS } from './questions.ts';
 import { iconFor } from './specialties.ts';
 
+type Facets = { specialties: Facet[]; cities: Facet[] };
+
+/**
+ * Everything on this page is either true in general or comes from the database at this moment. While nobody is listed,
+ * the parts that need doctors are left out, and the page still stands on its own.
+ */
 export function Landing() {
-  const navigate = useNavigate();
   const { hash } = useLocation();
   const facets = useQuery({
     queryKey: ['doctors', 'facets'],
-    queryFn: () => api.get<{ specialties: Facet[]; cities: Facet[] }>('/doctors/facets'),
+    queryFn: () => api.get<Facets>('/doctors/facets'),
     staleTime: 60_000,
   });
+  const doctors = useDoctors();
+  const listed = Boolean(doctors.data?.length);
+  const specialties = facets.data?.specialties ?? [];
   useEffect(() => {
-    document.title = 'MedVault: find a doctor, keep your records';
+    document.title = 'Ashlar: book a doctor, keep your records';
   }, []);
   useEffect(() => {
     if (hash === '#how') document.getElementById('how')?.scrollIntoView();
   }, [hash]);
-  const specialties = facets.data?.specialties ?? [];
+
   return (
     <div className="landing">
       <section className="hero dark">
-        <SlotField />
         <div className="hero-in">
           <div className="hero-text">
-            <h1>See a doctor this week. Keep your records for life.</h1>
+            <h1>
+              Book a doctor. <br />
+              Keep your records. <br />
+              <em>You hold the key.</em>
+            </h1>
             <p>
-              Book a real free time with a doctor whose credentials were checked. Your medical history stays in one place, closed
-              to everyone until you open it.
+              Visits with doctors whose credentials were checked. A medical history that stays closed to everyone until you open
+              it.
             </p>
-            <form
-              className="hero-search"
-              role="search"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const form = new FormData(e.currentTarget);
-                const query = [...form].filter((x): x is [string, string] => typeof x[1] === 'string' && x[1].trim() !== '');
-                void navigate(`/doctors?${new URLSearchParams(query)}`);
-              }}
-            >
-              <div>
-                <label htmlFor="hero-q">Who do you need?</label>
-                <input
-                  id="hero-q"
-                  name="q"
-                  type="search"
-                  list="hero-kinds"
-                  placeholder="Dentist, skin, Dr. Rao"
-                  maxLength={100}
-                  autoComplete="off"
-                />
-                <datalist id="hero-kinds">
-                  {specialties.map((s) => (
-                    <option key={s.name} value={s.name} />
-                  ))}
-                </datalist>
+            {listed ? (
+              <HeroSearch facets={facets.data} />
+            ) : (
+              <div className="row">
+                <ButtonLink to="/join" look="light">
+                  Create your account
+                </ButtonLink>
+                <ButtonLink to="/join/doctor" look="outline">
+                  I am a doctor
+                </ButtonLink>
               </div>
-              <div>
-                <label htmlFor="hero-city">Where?</label>
-                <select id="hero-city" name="city" defaultValue="">
-                  <option value="">Anywhere</option>
-                  {facets.data?.cities.map((c) => (
-                    <option key={c.name}>{c.name}</option>
-                  ))}
-                </select>
-              </div>
-              <button type="submit" className="btn btn-primary">
-                <MagnifyingGlass size={20} weight="bold" aria-hidden="true" /> Search
-              </button>
-            </form>
+            )}
+            <p className="hero-note">Free for patients. A doctor’s fee is paid at the clinic.</p>
           </div>
-          <Board />
+          <LivePanel />
         </div>
       </section>
 
       {specialties.length > 1 && (
-        <section className="band">
+        <section className="band kinds-band">
           <div className="band-head">
             <h2>What is it about?</h2>
             <Link to="/doctors">All doctors</Link>
@@ -112,179 +96,256 @@ export function Landing() {
         </section>
       )}
 
-      <Walkthrough />
+      <section className="chapters" id="how">
+        <Chapter
+          number="1"
+          title="Choose a time that is free"
+          text="Doctors open their own half hours, and you book one of them. No phone queue and no “we will call you back”. The doctor confirms, and you can move or cancel at no cost."
+          stage={<FreeDays />}
+          tone="bone"
+        />
+        <Chapter
+          number="2"
+          title="Keep the whole story"
+          text="Lab reports, scans, conditions, allergies, prescriptions. Photograph a paper or add a PDF. It is encrypted, sorted by date and there when the next doctor asks."
+          stage={<Papers />}
+          tone="sun"
+          flip
+        />
+        <Chapter
+          number="3"
+          title="Open it, and close it again"
+          text="A doctor you booked can ask to see your records. They see nothing before you say yes, and you can take it back on the same day or years later. Every look is written down."
+          stage={<KeySwitch />}
+          tone="deep"
+        />
+      </section>
 
-      <section className="band band-ink dark">
-        <div className="band-in">
+      <section className="band rules">
+        <div>
           <h2 className="display">Who can see what</h2>
-          <p className="lead">Not a promise in a policy. These are the rules the server applies to every request.</p>
-          <AccessTable />
-          <p>
-            <Link to="/privacy">How your data is handled, in plain words</Link>
-          </p>
+          <p className="lead">These are the rules the server applies to every request, not a promise in a policy.</p>
+          <Link to="/privacy" className="arrow-link">
+            How your data is handled <ArrowRight size={18} weight="bold" aria-hidden="true" />
+          </Link>
         </div>
+        <AccessTable />
       </section>
 
-      <section className="band doctors-band">
-        <div>
-          <h2 className="display">Your week, without the phone calls</h2>
-          <p className="lead">
-            For doctors: drag over the half hours you want to work. Patients book exactly those, and you confirm with one press.
-          </p>
-          <ul className="ticks">
-            {[
-              'Requests sorted by urgency',
-              'Records of a patient, once they agree',
-              'Prescriptions that reach the patient at once',
-              'You set the fee. Patients pay you, not us',
-            ].map((t) => (
-              <li key={t}>
-                <Check size={20} weight="bold" aria-hidden="true" /> {t}
-              </li>
-            ))}
-          </ul>
-          <ButtonLink to="/join/doctor" look="primary">
-            Join as a doctor
-          </ButtonLink>
-        </div>
-        <MiniWeek />
-      </section>
-
-      <section className="closing dark">
-        <SlotField />
-        <div>
-          <h2 className="display">Ready when you are</h2>
-          <div className="row">
-            <ButtonLink to="/doctors" look="light">
-              Find a doctor
-            </ButtonLink>
-            <ButtonLink to="/join" look="outline">
-              Create an account
+      <section className="for-doctors dark">
+        <div className="for-doctors-in">
+          <div>
+            <h2 className="display">Doctors: paint your week</h2>
+            <p className="lead">This is how you open times for booking. Go on, try it.</p>
+            <ul className="ticks">
+              {[
+                'Urgent requests come first',
+                'Patients’ records, once they agree',
+                'Prescriptions that arrive at once',
+                'Your fee, paid to you and not to us',
+              ].map((t) => (
+                <li key={t}>
+                  <Check size={20} weight="bold" aria-hidden="true" /> {t}
+                </li>
+              ))}
+            </ul>
+            <ButtonLink to="/join/doctor" look="light">
+              Join as a doctor
             </ButtonLink>
           </div>
+          <PaintWeek />
         </div>
+      </section>
+
+      <section className="band faq">
+        <h2 className="display">Good to know</h2>
+        <div>
+          <div className="answers">
+            {QUESTIONS.slice(0, 5).map(([q, a]) => (
+              <details key={q}>
+                <summary>{q}</summary>
+                <p>{a}</p>
+              </details>
+            ))}
+          </div>
+          <Link to="/help" className="arrow-link">
+            All answers, and how to reach us <ArrowRight size={18} weight="bold" aria-hidden="true" />
+          </Link>
+        </div>
+      </section>
+
+      <section className="closing">
+        <div>
+          <h2 className="display">Start with one document. Or one visit.</h2>
+          <div className="row">
+            <ButtonLink to="/join" look="dark">
+              Create your account
+            </ButtonLink>
+            {listed && <ButtonLink to="/doctors">Find a doctor</ButtonLink>}
+          </div>
+        </div>
+        <BlockMark />
       </section>
     </div>
   );
 }
 
-/** The product explained with its own parts, not with drawings of it. */
-function Walkthrough() {
-  const { today } = useNow();
-  const [step, setStep] = useState(0);
-  const [day, setDay] = useState(addDays(today, 3));
-  const at = `${day}T10:30`;
-  const steps: [string, string, ReactNode][] = [
-    [
-      'Choose a time that is really free',
-      'The number under each day is how many times are left. Try it.',
-      <Calendar
-        key="c"
-        today={today}
-        value={day}
-        onPick={setDay}
-        offer={(d) =>
-          Number(d.slice(8)) % 7 === 0 ? 0 : Number(d.slice(8)) % 5 === 1 ? undefined : (Number(d.slice(8)) * 3) % 8 || 4
-        }
-      />,
-    ],
-    [
-      'The doctor confirms',
-      'You get a message, and the visit is yours. Move it or cancel it whenever you need to.',
-      <div key="t" className="sample-card">
-        <DateBox at={at} />
-        <div>
-          <b>Visit with your doctor</b>
-          <p className="muted">
-            {fmtLongDay(at)}, {fmtTime(at)}
-          </p>
-          <VisitStatus state="confirmed" />
-        </div>
-      </div>,
-    ],
-    [
-      'You decide about your records',
-      'If the doctor needs your history, they ask. Nothing opens before you say yes, and you can close it again.',
-      <div key="q" className="sample-card">
-        <Portrait name="Your Doctor" size="s" />
-        <div>
-          <b>May this doctor open your records?</b>
-          <p className="muted">For the visit you booked.</p>
-          <div className="row" aria-hidden="true">
-            <span className="btn">No</span>
-            <span className="btn btn-primary">Yes, allow</span>
-          </div>
-        </div>
-      </div>,
-    ],
-    [
-      'It all stays with you',
-      'Prescriptions, reports and past visits, sorted and encrypted. Download everything or leave at any time.',
-      <div key="r" className="sample-list">
-        {[
-          ['Blood test', 'Lab report'],
-          ['Amoxicillin 500 mg', 'Three times a day, for 7 days'],
-          ['Chest X-ray', 'Scan'],
-        ].map(([a, b]) => (
-          <div key={a}>
-            <b>{a}</b>
-            <span className="muted">{b}</span>
-          </div>
-        ))}
-      </div>,
-    ],
-  ];
-  const onKeyDown = (e: KeyboardEvent) => {
-    const move = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
-    if (!move) return;
-    e.preventDefault();
-    const next = (step + move + steps.length) % steps.length;
-    setStep(next);
-    document.getElementById(`how-tab-${next}`)?.focus();
-  };
+function HeroSearch({ facets }: { facets?: Facets }) {
+  const navigate = useNavigate();
   return (
-    <section className="band how" id="how">
-      <h2 className="display">How a visit goes</h2>
-      <div className="how-grid">
-        {/* eslint-disable-next-line jsx-a11y/interactive-supports-focus -- the tabs inside take focus */}
-        <div role="tablist" aria-label="Steps of a visit" aria-orientation="vertical" className="how-steps" onKeyDown={onKeyDown}>
-          {steps.map(([title, text], i) => (
-            <button
-              key={title}
-              type="button"
-              role="tab"
-              id={`how-tab-${i}`}
-              aria-controls="how-stage"
-              aria-selected={i === step}
-              tabIndex={i === step ? 0 : -1}
-              onClick={() => setStep(i)}
-            >
-              <i>{i + 1}</i>
-              <span>
-                <b>{title}</b>
-                <span>{text}</span>
-              </span>
-            </button>
+    <form
+      className="hero-search"
+      role="search"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const query = [...new FormData(e.currentTarget)].filter(
+          (x): x is [string, string] => typeof x[1] === 'string' && x[1].trim() !== '',
+        );
+        void navigate(`/doctors?${new URLSearchParams(query)}`);
+      }}
+    >
+      <div>
+        <label htmlFor="hero-q">Who do you need?</label>
+        <input
+          id="hero-q"
+          name="q"
+          type="search"
+          list="hero-kinds"
+          placeholder="Specialty, doctor or clinic"
+          maxLength={100}
+          autoComplete="off"
+        />
+        <datalist id="hero-kinds">
+          {facets?.specialties.map((s) => (
+            <option key={s.name} value={s.name} />
           ))}
-        </div>
-        <div className="how-stage" role="tabpanel" id="how-stage" aria-labelledby={`how-tab-${step}`}>
-          <span className="how-example">Example</span>
-          {steps[step]![2]}
-        </div>
+        </datalist>
       </div>
-      <Link to="/doctors" className="arrow-link">
-        Find a doctor <ArrowRight size={18} weight="bold" aria-hidden="true" />
-      </Link>
-    </section>
+      <div>
+        <label htmlFor="hero-city">Where?</label>
+        <select id="hero-city" name="city" defaultValue="">
+          <option value="">Anywhere</option>
+          {facets?.cities.map((c) => (
+            <option key={c.name}>{c.name}</option>
+          ))}
+        </select>
+      </div>
+      <button type="submit" className="btn btn-primary">
+        <MagnifyingGlass size={20} weight="bold" aria-hidden="true" /> Search
+      </button>
+    </form>
   );
 }
 
-const WEEK = ['0110010', '0110110', '0011200', '1100100', '0200110', '0012010', '1001100', '0110210'];
-const MiniWeek = () => (
-  <div className="mini-week" role="img" aria-label="Example of a doctor’s week: open half hours and booked visits">
-    {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
-      <b key={i}>{d}</b>
-    ))}
-    {WEEK.flatMap((row, r) => [...row].map((c, i) => <i key={`${r}${i}`} className={['', 'open', 'visit'][Number(c)]} />))}
-  </div>
+const Chapter = ({
+  number,
+  title,
+  text,
+  stage,
+  tone,
+  flip,
+}: {
+  number: string;
+  title: string;
+  text: string;
+  stage: ReactNode;
+  tone: 'bone' | 'sun' | 'deep';
+  flip?: boolean;
+}) => (
+  <article className={`chapter${flip ? ' chapter-flip' : ''}`}>
+    <div className="chapter-text">
+      <span className="chapter-no" aria-hidden="true">
+        {number}
+      </span>
+      <h2 className="display">{title}</h2>
+      <p className="lead">{text}</p>
+    </div>
+    <div className={`stage stage-${tone}${tone === 'deep' ? ' dark' : ''}`}>{stage}</div>
+  </article>
 );
+
+/** The real number of free times per day, over all doctors. Without any, only the picture of it. */
+function FreeDays() {
+  const navigate = useNavigate();
+  const { today } = useNow();
+  const free = useQuery({
+    queryKey: ['doctors', 'availability'],
+    queryFn: () => api.get<{ day: string; free: number }[]>('/doctors/availability'),
+    staleTime: 60_000,
+  });
+  const art = useSeen<SVGSVGElement>();
+  const byDay = new Map(free.data?.map((d) => [d.day, d.free]));
+  if (!byDay.size)
+    return (
+      <svg ref={art.ref} viewBox="0 0 420 300" className={`stage-art art${art.seen ? ' art-seen' : ''}`} aria-hidden="true">
+        {Array.from({ length: 35 }, (_, i) => (
+          <rect
+            key={i}
+            x={(i % 7) * 60 + 4}
+            y={Math.floor(i / 7) * 60 + 4}
+            width="52"
+            height="52"
+            rx="12"
+            className={i === 17 ? 'art-pick' : 'art-day'}
+          />
+        ))}
+        <path d="M194 150l11 11 21-23" className="art-tick" />
+      </svg>
+    );
+  return (
+    <div className="stage-card">
+      <Calendar
+        today={today}
+        value={null}
+        offer={(d) => byDay.get(d)}
+        onPick={(date) => void navigate(`/doctors?date=${date}`)}
+      />
+      <p className="hint">Free times with all doctors right now. Choose a day.</p>
+    </div>
+  );
+}
+
+/** Papers going into the vault, once, when the reader gets there. */
+function Papers() {
+  const art = useSeen<SVGSVGElement>();
+  return (
+    <svg ref={art.ref} viewBox="0 0 420 340" className={`stage-art art${art.seen ? ' art-seen' : ''}`} aria-hidden="true">
+      {(
+        [
+          [110, 12, 200],
+          [82, 64, 256],
+          [54, 116, 312],
+        ] as const
+      ).map(([x, y, w]) => (
+        <g key={x} className="art-sheet-group">
+          <rect x={x} y={y} width={w} height="200" rx="16" className="art-sheet" />
+          <rect x={x + 26} y={y + 22} width={w * 0.42} height="10" rx="5" className="art-line" />
+        </g>
+      ))}
+      <rect x="20" y="170" width="380" height="160" rx="24" className="art-vault" />
+      <rect x="186" y="226" width="48" height="48" rx="12" className="art-key" />
+    </svg>
+  );
+}
+
+/** Not connected to anything: it only shows how the decision feels. */
+function KeySwitch() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="key-switch">
+      <button type="button" role="switch" aria-checked={open} aria-labelledby="key-label" onClick={() => setOpen(!open)}>
+        <i>
+          {open ? (
+            <LockKeyOpen size={56} weight="fill" aria-hidden="true" />
+          ) : (
+            <LockKey size={56} weight="fill" aria-hidden="true" />
+          )}
+        </i>
+      </button>
+      <p id="key-label">
+        <b>{open ? 'Open to the doctor you chose' : 'Closed'}</b>
+        {open ? 'Only to them, until you close it.' : 'Nobody but you.'}
+      </p>
+    </div>
+  );
+}

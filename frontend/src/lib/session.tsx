@@ -52,7 +52,7 @@ export function useSessionExpiry() {
   return { expired, dismiss: () => setExpired(false) };
 }
 
-const META: Meta = { utcOffset: '+05:30', passwordResetByEmail: false, demoData: false };
+const META: Meta = { utcOffset: '+05:30', passwordResetByEmail: false };
 export const useMeta = (): Meta =>
   useQuery({ queryKey: ['meta'], queryFn: () => api.get<Meta>('/meta'), staleTime: 5 * 60_000 }).data ?? META;
 

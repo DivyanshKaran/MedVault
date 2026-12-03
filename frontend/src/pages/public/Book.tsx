@@ -1,4 +1,3 @@
-import { CheckCircle } from '@phosphor-icons/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
@@ -10,11 +9,12 @@ import { homeFor, useMe, useNow } from '../../lib/session.tsx';
 import { dayOf, fmtDate, fmtLongDay, fmtTime, halfHours, readDay, readerIsElsewhere, readWall } from '../../lib/time.ts';
 import type { Appointment, Doctor, Slot } from '../../lib/types.ts';
 import { Async, ErrorNote } from '../../ui/Async.tsx';
+import { ArchMark } from '../../ui/ArchMark.tsx';
 import { ButtonLink } from '../../ui/Button.tsx';
 import { Calendar, type DayOffer } from '../../ui/Calendar.tsx';
-import { TextArea, formValues } from '../../ui/Field.tsx';
+import { TextArea } from '../../ui/Field.tsx';
 import { Portrait } from '../../ui/Portrait.tsx';
-import { DemoTag, Rating, rupees } from '../../ui/Status.tsx';
+import { Rating, rupees } from '../../ui/Status.tsx';
 import { AccountFields, useAccountForm } from './AccountFields.tsx';
 import { NotFound } from './NotFound.tsx';
 
@@ -96,7 +96,7 @@ function Steps({ doctor, signedIn }: { doctor: Doctor; signedIn: boolean }) {
   const stillFree = at !== null && timesOn(dayOf(at)).includes(at.slice(11));
   const gone = slots.isSuccess && at !== null && !stillFree && !sent;
 
-  const reason = [about.kind, about.text].filter(Boolean).join(': ');
+  const reason = [about.kind, about.text.trim()].filter(Boolean).join(': ');
   const book = useMutation({
     mutationFn: () =>
       api.post<Appointment>('/appointments/book', { doctorId: doctor.id, appointmentDateTime: at, reason: reason || undefined }),
@@ -161,7 +161,7 @@ function Steps({ doctor, signedIn }: { doctor: Doctor; signedIn: boolean }) {
                 onPick={(d) => choose({ day: d })}
               />
               {day && (
-                <fieldset className="pick-time">
+                <fieldset key={day} className="pick-time times-in">
                   <legend>{fmtLongDay(day)}</legend>
                   <div className="times">
                     {timesOn(day).map((t) => (
@@ -195,18 +195,21 @@ function Steps({ doctor, signedIn }: { doctor: Doctor; signedIn: boolean }) {
         question="What is the visit about?"
         intro="It helps the doctor prepare. Only they see it."
         next="Next"
-        onNext={(form) => {
-          const { kind = '', text = '' } = formValues(form);
-          setAbout({ kind, text });
-          advance();
-        }}
+        onNext={advance}
       >
         <fieldset>
           <legend className="sr-only">Kind of visit</legend>
           <div className="choices choices-2">
             {KINDS.map((k) => (
               <label key={k} className="choice">
-                <input type="radio" name="kind" value={k} required defaultChecked={about.kind === k} />
+                <input
+                  type="radio"
+                  name="kind"
+                  value={k}
+                  required
+                  checked={about.kind === k}
+                  onChange={() => setAbout({ ...about, kind: k })}
+                />
                 <strong>{k}</strong>
               </label>
             ))}
@@ -217,7 +220,8 @@ function Steps({ doctor, signedIn }: { doctor: Doctor; signedIn: boolean }) {
           name="text"
           rows={5}
           maxLength={1800}
-          defaultValue={about.text}
+          value={about.text}
+          onChange={(e) => setAbout({ ...about, text: e.target.value })}
           hint="What bothers you, since when, and what you already tried."
         />
         <p className="small muted">
@@ -254,9 +258,7 @@ function Steps({ doctor, signedIn }: { doctor: Doctor; signedIn: boolean }) {
         <div className="check-doctor">
           <Portrait name={name} photo={doctor.photoUrl} size="s" />
           <div>
-            <h2>
-              {name} {doctor.isDemo && <DemoTag />}
-            </h2>
+            <h2>{name}</h2>
             <p className="muted">{doctor.specialization}</p>
           </div>
         </div>
@@ -310,9 +312,7 @@ function Summary({ doctor, name, at, reason }: { doctor: Doctor; name: string; a
       <div className="check-doctor">
         <Portrait name={name} photo={doctor.photoUrl} size="s" />
         <div>
-          <h2>
-            {name} {doctor.isDemo && <DemoTag />}
-          </h2>
+          <h2>{name}</h2>
           <p className="muted">{doctor.specialization}</p>
           <Rating value={doctor.rating} count={doctor.reviewCount} />
         </div>
@@ -346,7 +346,7 @@ function Sent({ visit, name }: { visit: Appointment; name: string }) {
   return (
     <main id="main" className="sent dark">
       <div className="sent-in">
-        <CheckCircle size={56} weight="fill" aria-hidden="true" />
+        <ArchMark size={104} build />
         <Page title={`Sent to ${name}`}>
           <p className="lead">
             You asked for {fmtLongDay(at)} at {fmtTime(at)}. It is held for you until they answer.

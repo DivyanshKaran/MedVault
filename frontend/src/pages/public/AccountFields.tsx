@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState, type ChangeEvent } from 'react';
 import { Link } from 'react-router';
 import { api, fieldError } from '../../lib/api.ts';
 import { useAuthActions, useNow } from '../../lib/session.tsx';
@@ -14,6 +14,8 @@ export function useAccountForm({ onEntered, start = 'join' }: { onEntered: (user
   const { enter } = useAuthActions();
   const [mode, setMode] = useState<Mode>(start);
   const [needsCode, setNeedsCode] = useState(false);
+  // Survives going back a step or switching between the two forms. Passwords and codes are never kept.
+  const typed = useRef<Record<string, string>>({});
   const send = useMutation({
     mutationFn: async (form: Record<string, string>) => {
       if (mode === 'join') await api.post('/auth/register/patient', form);
@@ -28,6 +30,7 @@ export function useAccountForm({ onEntered, start = 'join' }: { onEntered: (user
   });
   return {
     mode,
+    typed,
     needsCode,
     busy: send.isPending,
     error: send.error,
@@ -66,8 +69,14 @@ export function AccountFields({
   const { mode, needsCode } = account;
   const bad = fieldError(account.error);
   const error = (field: string) => (bad?.field === field ? bad.message : null);
+  const kept = (name: string) => ({ name, defaultValue: account.typed.current[name], error: error(name) });
+  const keep = (e: ChangeEvent<HTMLElement>) => {
+    const input = e.target as Element;
+    if (input instanceof HTMLInputElement && input.type !== 'password' && input.name !== 'code')
+      account.typed.current[input.name] = input.value;
+  };
   return (
-    <>
+    <div className="stack" onChange={keep}>
       {switchable && (
         <div className="toggle" role="group" aria-label="Account">
           <button type="button" aria-pressed={mode === 'join'} onClick={() => account.change('join')}>
@@ -81,40 +90,18 @@ export function AccountFields({
       {mode === 'join' && (
         <>
           <div className="pair">
-            <TextField
-              label="First name"
-              name="firstName"
-              autoComplete="given-name"
-              required
-              maxLength={100}
-              error={error('firstName')}
-            />
-            <TextField
-              label="Last name"
-              name="lastName"
-              autoComplete="family-name"
-              required
-              maxLength={100}
-              error={error('lastName')}
-            />
-            <TextField
-              label="Date of birth"
-              name="dateOfBirth"
-              type="date"
-              autoComplete="bday"
-              required
-              max={today}
-              error={error('dateOfBirth')}
-            />
-            <TextField label="Phone" name="phone" type="tel" autoComplete="tel" required error={error('phone')} />
+            <TextField label="First name" {...kept('firstName')} autoComplete="given-name" required maxLength={100} />
+            <TextField label="Last name" {...kept('lastName')} autoComplete="family-name" required maxLength={100} />
+            <TextField label="Date of birth" {...kept('dateOfBirth')} type="date" autoComplete="bday" required max={today} />
+            <TextField label="Phone" {...kept('phone')} type="tel" autoComplete="tel" required />
           </div>
-          <TextField label="Email" name="email" type="email" autoComplete="username" required error={error('email')} />
+          <TextField label="Email" {...kept('email')} type="email" autoComplete="username" required />
           <NewPasswordField name="password" error={error('password')} />
         </>
       )}
       {mode === 'login' && (
         <>
-          <TextField label="Email" name="email" type="email" autoComplete="username" required readOnly={needsCode} />
+          <TextField label="Email" {...kept('email')} type="email" autoComplete="username" required readOnly={needsCode} />
           <TextField
             label="Password"
             name="password"
@@ -142,6 +129,6 @@ export function AccountFields({
         </>
       )}
       {!bad && <ErrorNote error={account.error} />}
-    </>
+    </div>
   );
 }

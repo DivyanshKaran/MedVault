@@ -8,7 +8,7 @@ const MAX_MS = config.SESSION_MAX_HOURS * 3_600_000;
 const TOUCH_MS = Math.min(60_000, IDLE_MS / 4);
 
 // __Host- makes browsers insist on Secure, Path=/ and no Domain. It needs https, so dev uses a plain name.
-export const COOKIE = config.isProduction ? '__Host-medvault' : 'medvault';
+export const COOKIE = config.isProduction ? '__Host-ashlar' : 'ashlar';
 const cookieOptions = { httpOnly: true, secure: config.isProduction, sameSite: 'strict', path: '/' };
 
 // Only the hash is stored: a leaked sessions table cannot be replayed.

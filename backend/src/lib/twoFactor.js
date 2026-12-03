@@ -33,7 +33,7 @@ function matchingStep(secret, code) {
 }
 
 export const otpauthUrl = (secret, email) =>
-  `otpauth://totp/${encodeURIComponent(`MedVault:${email}`)}?secret=${secret}&issuer=MedVault`;
+  `otpauth://totp/${encodeURIComponent(`Ashlar:${email}`)}?secret=${secret}&issuer=Ashlar`;
 
 export async function beginSetup(userId) {
   const secret = newSecret();

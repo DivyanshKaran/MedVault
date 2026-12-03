@@ -43,7 +43,7 @@ export async function sendStored(res, stored, kind) {
     if (!ext) throw notFound('Document is not viewable.');
     res.set({
       'Content-Type': TYPES[ext].mime,
-      'Content-Disposition': `inline; filename="medvault-document.${ext}"`,
+      'Content-Disposition': `inline; filename="ashlar-document.${ext}"`,
       'Content-Security-Policy': "default-src 'none'; img-src 'self'; object-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'",
     });
     return res.send(buffer);

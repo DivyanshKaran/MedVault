@@ -19,7 +19,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router';
 import { api } from '../lib/api.ts';
-import { homeFor, useAuthActions, useMe, useMeta, useOnline, useSessionExpiry } from '../lib/session.tsx';
+import { homeFor, useAuthActions, useMe, useOnline, useSessionExpiry } from '../lib/session.tsx';
 import type { Notification, Role, User } from '../lib/types.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Brand } from '../ui/Brand.tsx';
@@ -64,7 +64,11 @@ function NavItems({ items, unread }: { items: Item[]; unread: number }) {
         <>
           <span className="nav-icon">
             <Icon size={24} weight={isActive ? 'fill' : 'regular'} aria-hidden="true" />
-            {to === '/inbox' && unread > 0 && <span className="count">{unread > 9 ? '9+' : unread}</span>}
+            {to === '/inbox' && unread > 0 && (
+              <span key={unread} className="count">
+                {unread > 9 ? '9+' : unread}
+              </span>
+            )}
           </span>
           {label}
           {to === '/inbox' && unread > 0 && <span className="sr-only">, {unread} unread</span>}
@@ -123,7 +127,6 @@ function Menu({ user }: { user: User | null | undefined }) {
 
 /** Everything that must be there on every screen, whatever its layout. */
 export function Frame() {
-  const { demoData } = useMeta();
   const online = useOnline();
   const location = useLocation();
   const navigate = useNavigate();
@@ -139,13 +142,10 @@ export function Frame() {
           until you reconnect.
         </p>
       )}
-      {demoData && <p className="banner">Demo people are loaded. Anyone marked “Demo” is invented and cannot be visited.</p>}
       <Outlet />
       {expired && (
         <Dialog title="You have been signed out" onClose={dismiss}>
-          <p>
-            For your privacy, MedVault signs you out after a while without activity. Sign in again to continue where you were.
-          </p>
+          <p>For your privacy, Ashlar signs you out after a while without activity. Sign in again to continue where you were.</p>
           <Button
             look="primary"
             wide
@@ -209,7 +209,7 @@ export function Shell() {
       </main>
       <footer className="foot dark">
         <div className="foot-in">
-          <Brand light />
+          <Brand />
           <nav aria-label="Footer">
             <Link to="/doctors">Find a doctor</Link>
             <Link to="/join/doctor">For doctors</Link>
@@ -217,7 +217,7 @@ export function Shell() {
             <Link to="/privacy">Privacy</Link>
           </nav>
           <p>
-            In a life-threatening emergency call <a href="tel:112">112</a>. MedVault is not an emergency service.
+            In a life-threatening emergency call <a href="tel:112">112</a>. Ashlar is not an emergency service.
           </p>
         </div>
       </footer>

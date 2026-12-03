@@ -1,4 +1,4 @@
-/* MedVault. White ground, ink type, hairlines. Green means "go ahead"; red is kept for urgency and destruction. */
+/* Ashlar. White ground, ink type, hairlines. Green means "go ahead"; red is kept for urgency and destruction. */
 :root {
   --ink: #1b1f1d;
   --ink-2: #57605b;
@@ -707,17 +707,6 @@ legend {
 }
 .verified svg {
   color: var(--green);
-}
-.demo-tag {
-  display: inline-block;
-  padding: 1px 8px;
-  border: 1.5px dashed var(--line-2);
-  border-radius: 6px;
-  font-size: 0.75rem;
-  font-weight: 650;
-  vertical-align: 0.15em;
-  letter-spacing: 0;
-  color: var(--ink-2);
 }
 .rating {
   display: inline-flex;
@@ -1565,6 +1554,8 @@ a.line:hover h3 {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    transition-delay: 0s !important;
     transition-duration: 0.01ms !important;
   }
   .spinner {

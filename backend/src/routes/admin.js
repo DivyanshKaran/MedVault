@@ -188,9 +188,9 @@ export default function adminRoutes() {
     const input = parse(z.object({ email, name: optText(100) }), req.body);
     if (!mailEnabled) throw new HttpError(503, 'Email is not configured on this server.');
     try {
-      await sendMail(input.email, "You're invited to join MedVault", {
+      await sendMail(input.email, "You're invited to join Ashlar", {
         heading: `Hello ${input.name ?? 'Doctor'},`,
-        paragraphs: ['You have been invited to join MedVault, where you can manage appointments and availability, issue prescriptions and view patient records with their consent.'],
+        paragraphs: ['You have been invited to join Ashlar, where you can manage appointments and availability, issue prescriptions and view patient records with their consent.'],
         button: { label: 'Register now', url: `${config.APP_ORIGIN}/join/doctor` },
       });
     } catch (err) {

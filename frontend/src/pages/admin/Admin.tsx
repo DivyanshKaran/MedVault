@@ -11,7 +11,7 @@ import { Button } from '../../ui/Button.tsx';
 import { DocumentLink } from '../../ui/Clinical.tsx';
 import { Dialog } from '../../ui/Dialog.tsx';
 import { TextArea, TextField, formValues } from '../../ui/Field.tsx';
-import { DemoTag, UrgencyMark, VisitStatus } from '../../ui/Status.tsx';
+import { UrgencyMark, VisitStatus } from '../../ui/Status.tsx';
 import { useToast } from '../../ui/Toast.tsx';
 import { CredentialState } from '../doctor/Profile.tsx';
 
@@ -336,7 +336,7 @@ export function AdminPeople() {
   const cells = (p: Person, email: string, joined: string | null, middle: ReactNode) => (
     <tr key={p.id}>
       <td>
-        <strong>{p.name}</strong> {email.endsWith('@demo.invalid') && <DemoTag />}
+        <strong>{p.name}</strong>
         <span className="small muted">{email}</span>
       </td>
       <td>{middle}</td>

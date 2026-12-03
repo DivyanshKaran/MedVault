@@ -1,44 +1,16 @@
-// npm run demo            loads clearly labelled demo people
-// npm run demo -- remove  deletes every one of them and everything attached to them
+// People for the browser tests. Never part of the app: it only runs against a database whose name contains "test".
 import crypto from 'node:crypto';
-import { config } from '../src/config.js';
-import { db, placeholders } from '../src/db.js';
-import { DEMO_DOMAIN } from '../src/lib/demo.js';
-import { discardUpload } from '../src/lib/files.js';
-import { hashPassword } from '../src/lib/passwords.js';
+import { config } from '../../src/config.js';
+import { db } from '../../src/db.js';
+import { hashPassword } from '../../src/lib/passwords.js';
 
-if (config.isProduction) {
-  console.error('Demo data is not for production.');
+if (!config.DB_NAME.includes('test') || config.isProduction) {
+  console.error('Refusing to add test people to a database that is not named *test*.');
   process.exit(1);
 }
+const TEST_DOMAIN = 'example.test';
 
-async function remove() {
-  const ids = async (sql) => (await db.query(sql, [`%@${DEMO_DOMAIN}`])).map((r) => r.id);
-  const users = await ids('SELECT user_id id FROM users WHERE email LIKE ?');
-  if (!users.length) return 0;
-  const doctors = await ids('SELECT professional_id id FROM healthcare_professionals d JOIN users u ON u.user_id = d.user_id WHERE u.email LIKE ?');
-  const patients = await ids('SELECT patient_id id FROM patients p JOIN users u ON u.user_id = p.user_id WHERE u.email LIKE ?');
-  const del = async (table, column, list) => { if (list.length) await db.query(`DELETE FROM ${table} WHERE ${column} IN (${placeholders(list)})`, list); };
-  const files = async (table, column, owner, list) => {
-    if (!list.length) return;
-    for (const r of await db.query(`SELECT ${column} f FROM ${table} WHERE ${owner} IN (${placeholders(list)})`, list)) if (r.f) await discardUpload(r.f);
-  };
-  await files('medical_records', 'file_url', 'patient_id', patients);
-  await files('medications', 'document_path', 'patient_id', patients);
-  await files('doctor_qualifications', 'document_path', 'doctor_id', doctors);
-  await files('healthcare_professionals', 'photo_path', 'professional_id', doctors);
-  for (const table of ['reviews', 'consent_request', 'appointments', 'emergency_requests']) {
-    await del(table, 'doctor_id', doctors);
-    await del(table, 'patient_id', patients);
-  }
-  for (const table of ['medications', 'medical_records', 'medical_conditions', 'patients']) await del(table, 'patient_id', patients);
-  for (const table of ['doctor_slots', 'doctor_qualifications']) await del(table, 'doctor_id', doctors);
-  await del('healthcare_professionals', 'professional_id', doctors);
-  for (const table of ['notifications', 'issue_reports', 'sessions', 'password_resets', 'admins', 'users']) await del(table, 'user_id', users);
-  return users.length;
-}
-
-const PASSWORD = 'demo-visit-2468';
+const PASSWORD = 'test-visit-2468';
 const DOCTORS = [
   ['Ananya', 'Rao', 'Cardiologist', 'DM Cardiology, MD Medicine', 14, 900, 'Lakeside Heart Clinic', 'Bengaluru', 'Karnataka'],
   ['Farhan', 'Qureshi', 'General Physician', 'MBBS, MD Medicine', 9, 500, 'Civil Lines Family Practice', 'Jamshedpur', 'Jharkhand'],
@@ -61,12 +33,12 @@ async function load() {
   const doctors = [];
   for (const [i, [first, last, specialty, qualification, years, fee, hospital, city, state]] of DOCTORS.entries()) {
     const id = crypto.randomUUID();
-    const userId = await user(`${first}.${last}@${DEMO_DOMAIN}`.toLowerCase(), 'doctor');
+    const userId = await user(`${first}.${last}@${TEST_DOMAIN}`.toLowerCase(), 'doctor');
     await db.query(
       `INSERT INTO healthcare_professionals (professional_id, user_id, first_name, last_name, specialization, license_number, license_expiry, qualification, consultation_fee,
          experience_years, phone, hospital_affiliation, city, state, country, is_verified, verification_date, created_at, updated_at)
        VALUES (?,?,?,?,?,?,CURDATE() + INTERVAL 3 YEAR,?,?,?,'+91 00000 00000',?,?,?,'India',1,NOW(),NOW(),NOW())`,
-      [id, userId, first, last, specialty, `DEMO-${1001 + i}`, qualification, fee, years, hospital, city, state]);
+      [id, userId, first, last, specialty, `TEST-${1001 + i}`, qualification, fee, years, hospital, city, state]);
     doctors.push({ id, userId });
     if (i === 7) continue; // one doctor who takes requests without publishing times
     for (let offset = 0; offset < 21; offset += 1) {
@@ -80,7 +52,7 @@ async function load() {
   const patients = [];
   for (const [first, last, born, blood] of [['Kavya', 'Iyer', '1991-04-18', 'B+'], ['Rohan', 'Das', '1978-11-02', 'O+'], ['Nisha', 'Verma', '1985-07-23', 'A-']]) {
     const id = crypto.randomUUID();
-    const userId = await user(`${first}.${last}@${DEMO_DOMAIN}`.toLowerCase(), 'patient');
+    const userId = await user(`${first}.${last}@${TEST_DOMAIN}`.toLowerCase(), 'patient');
     await db.query("INSERT INTO patients (patient_id, user_id, first_name, last_name, date_of_birth, blood_group, phone, city, country, created_at, updated_at) VALUES (?,?,?,?,?,?,'+91 00000 00000','Bengaluru','India',NOW(),NOW())", [id, userId, first, last, born, blood]);
     patients.push({ id, userId });
   }
@@ -117,13 +89,8 @@ async function load() {
 }
 
 try {
-  const removed = await remove();
-  if (process.argv[2] === 'remove') {
-    console.log(removed ? `Removed ${removed} demo accounts and everything attached to them.` : 'There is no demo data.');
-  } else {
-    await load();
-    console.log(`Demo data loaded. Password for all: ${PASSWORD}\n  patient  kavya.iyer@${DEMO_DOMAIN}\n  doctor   ananya.rao@${DEMO_DOMAIN}`);
-  }
+  await load();
+  console.log('Test people created.');
 } finally {
   await db.close();
 }

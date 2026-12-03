@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { Brand, SlotField } from '../ui/Brand.tsx';
+import { Brand } from '../ui/Brand.tsx';
 
 /** Signing in and up: the form on one side, and beside it something true about the product. */
 export function Split({
@@ -15,7 +15,7 @@ export function Split({
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    document.title = `${title} | MedVault`;
+    document.title = `${title} | Ashlar`;
     heading.current?.focus({ preventScroll: true });
   }, [title]);
   return (
@@ -33,7 +33,6 @@ export function Split({
         </main>
       </div>
       <aside className="split-panel dark">
-        <SlotField />
         <div className="split-content">{panel}</div>
       </aside>
     </div>

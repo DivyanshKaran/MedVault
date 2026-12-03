@@ -62,7 +62,7 @@ export default function appointmentRoutes() {
     await notify(doctor.user_id, `New appointment request from ${req.user.name}`, 'APPOINTMENT_REQUEST');
     sendMailInBackground(doctor.email, 'New Appointment Request', {
       heading: 'You have a new appointment request',
-      paragraphs: [`Requested time: ${spoken(input.appointmentDateTime)}. Sign in to MedVault to see the details and respond.`],
+      paragraphs: [`Requested time: ${spoken(input.appointmentDateTime)}. Sign in to Ashlar to see the details and respond.`],
     });
     res.status(201).json(await one(id));
   });

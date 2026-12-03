@@ -33,7 +33,6 @@ export const Verified = () => (
     <SealCheck size={18} weight="fill" aria-hidden="true" /> Credentials checked
   </span>
 );
-export const DemoTag = () => <span className="demo-tag">Demo</span>;
 export function Rating({ value, count }: { value: number | null; count: number }) {
   if (!count || value === null) return <span className="rating muted">No reviews yet</span>;
   return (

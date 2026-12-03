@@ -1,5 +1,7 @@
 // The only way to create an administrator: run on the server by someone with shell access.
 // Interactive, or set ADMIN_EMAIL / ADMIN_PASSWORD / ADMIN_FIRST_NAME / ADMIN_LAST_NAME.
+// With --from-env (every start does this) it creates the administrator named there once, and otherwise does nothing.
+// It never changes an existing account: a password changed in the app stays changed.
 import crypto from 'node:crypto';
 import readline from 'node:readline/promises';
 import { Writable } from 'node:stream';
@@ -22,13 +24,23 @@ async function ask(label, envName, hidden = false) {
   return value;
 }
 
-try {
+const fromEnv = process.argv.includes('--from-env');
+if (fromEnv) {
+  if (!process.env.ADMIN_EMAIL || !process.env.ADMIN_PASSWORD) process.exit();
+  process.env.ADMIN_FIRST_NAME ||= 'Ashlar';
+  process.env.ADMIN_LAST_NAME ||= 'Administrator';
+}
+
+async function create() {
   const input = parse(z.object({ email, firstName: text(100), lastName: text(100), password: newPassword }), {
     email: await ask('Email', 'ADMIN_EMAIL'),
     firstName: await ask('First name', 'ADMIN_FIRST_NAME'),
     lastName: await ask('Last name', 'ADMIN_LAST_NAME'),
     password: await ask('Password (min 12 characters)', 'ADMIN_PASSWORD', true),
   });
+  const known = await db.one('SELECT role FROM users WHERE email = ?', [input.email]);
+  if (fromEnv && known?.role.toLowerCase() === 'admin') return;
+  if (known) throw new Error(`${input.email} already has an account. Use another address for the administrator.`);
   const userId = crypto.randomUUID();
   const hash = await hashPassword(input.password);
   await db.tx(async (t) => {
@@ -38,8 +50,12 @@ try {
       [crypto.randomUUID(), userId, input.firstName, input.lastName]);
   });
   console.log(`Administrator ${input.email} created.`);
+}
+
+try {
+  await create();
 } catch (err) {
-  console.error(err.code === 'ER_DUP_ENTRY' ? 'That email is already in use.' : err.message);
+  console.error(`No administrator created. ${err.code === 'ER_DUP_ENTRY' ? 'That email is already in use.' : err.message}`);
   process.exitCode = 1;
 } finally {
   rl?.close();

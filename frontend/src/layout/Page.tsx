@@ -20,7 +20,7 @@ export function Page({
 }) {
   const ref = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    document.title = `${title} | MedVault`;
+    document.title = `${title} | Ashlar`;
   }, [title]);
   useEffect(() => ref.current?.focus({ preventScroll: true }), []);
   return (

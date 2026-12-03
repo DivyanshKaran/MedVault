@@ -101,7 +101,7 @@ export default function authRoutes(limits) {
         p.emergencyContactName ?? null, p.emergencyContactPhone ?? null, p.address ?? null, p.city ?? null, p.state ?? null,
         p.country ?? null, p.postalCode ?? null, p.profilePictureUrl ?? null]));
     await notifyAdmins(`New patient registered: ${p.firstName} ${p.lastName}`, 'PATIENT_REGISTERED');
-    sendMailInBackground(p.email, 'Welcome to MedVault', {
+    sendMailInBackground(p.email, 'Welcome to Ashlar', {
       heading: `Welcome, ${p.firstName}!`,
       paragraphs: ['Your account has been created. You can now book appointments, store your health records securely and view your prescriptions.'],
       button: { label: 'Open the patient portal', url: `${config.APP_ORIGIN}/login` },
@@ -120,7 +120,7 @@ export default function authRoutes(limits) {
         d.qualification ?? null, d.consultationFee ?? null, d.experienceYears ?? null, d.phone, d.hospitalAffiliation ?? null,
         d.address ?? null, d.city ?? null, d.state ?? null, d.country ?? null, d.postalCode ?? null, d.profilePictureUrl ?? null]));
     await notifyAdmins(`New doctor registered: Dr. ${d.firstName} ${d.lastName}`, 'DOCTOR_REGISTERED');
-    sendMailInBackground(d.email, 'Welcome to MedVault', {
+    sendMailInBackground(d.email, 'Welcome to Ashlar', {
       heading: `Welcome aboard, Dr. ${d.firstName}!`,
       paragraphs: [
         'Your account has been created and is awaiting verification.',
@@ -171,7 +171,7 @@ export default function authRoutes(limits) {
     const account = await db.one('SELECT user_id, email, is_active FROM users WHERE email = ?', [input.email]);
     if (account && bool(account.is_active)) {
       const token = await issueResetToken(account.user_id);
-      sendMailInBackground(account.email, 'Reset your MedVault password', {
+      sendMailInBackground(account.email, 'Reset your Ashlar password', {
         heading: 'Choose a new password',
         paragraphs: ['Someone asked to reset the password for this account. The link works once, for 30 minutes.', 'If it was not you, ignore this email. Your password has not changed.'],
         button: { label: 'Choose a new password', url: `${config.APP_ORIGIN}/reset-password#${token}` }, // after #: never sent to a server or logged

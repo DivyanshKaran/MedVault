@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 const COST = 12;
 const MIN_LENGTH = 12;
-const COMMON = ['password', 'qwerty', '123456', 'medvault', 'letmein', 'welcome', 'admin'];
+const COMMON = ['password', 'qwerty', '123456', 'ashlar', 'medvault', 'letmein', 'welcome', 'admin'];
 
 export const newPassword = z.string()
   .min(MIN_LENGTH, `must be at least ${MIN_LENGTH} characters`)

@@ -6,31 +6,10 @@ import { api } from '../../lib/api.ts';
 import { useMe } from '../../lib/session.tsx';
 import { fmtDate } from '../../lib/time.ts';
 import type { Issue } from '../../lib/types.ts';
+import { QUESTIONS } from './questions.ts';
 import { Async, ErrorNote } from '../../ui/Async.tsx';
 import { Button } from '../../ui/Button.tsx';
 import { TextArea, TextField, formValues } from '../../ui/Field.tsx';
-
-const QUESTIONS: [string, string][] = [
-  [
-    'How do I book a visit?',
-    'Search for a doctor, choose a free time and send the request. It is fixed once the doctor confirms. You see the answer in your inbox.',
-  ],
-  ['What does it cost?', 'MedVault takes no payment. The fee shown is the doctor’s own and is paid at the clinic.'],
-  ['Can I change or cancel?', 'Yes. Open the visit and choose another time or cancel. After a change the doctor confirms again.'],
-  [
-    'Who can see my records?',
-    'You. A doctor can ask during a visit you booked with them, and sees your records only after you agree. Open Records, then Who has access, to take it back at any time. Administrators cannot open medical records.',
-  ],
-  [
-    'What does “Credentials checked” mean?',
-    'An administrator of this service looked at the licence and degree the doctor uploaded. It is not a recommendation.',
-  ],
-  [
-    'I need help now. What do I do?',
-    'If a life may be in danger, call 112. If it cannot wait for a normal appointment but is not an emergency, sign in and ask for an urgent visit.',
-  ],
-  ['Why was I signed out?', 'After 30 minutes without activity, so that nobody else can read your data on a shared computer.'],
-];
 
 const STATE = { pending: 'Received', 'in-progress': 'Being looked at', resolved: 'Answered' } as const;
 

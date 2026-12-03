@@ -15,7 +15,6 @@ export interface User {
 export interface Meta {
   utcOffset: string;
   passwordResetByEmail: boolean;
-  demoData: boolean;
 }
 export interface Doctor {
   id: string;
@@ -30,7 +29,6 @@ export interface Doctor {
   photoUrl: string | null;
   consultationFee: number | null;
   isVerified: boolean;
-  isDemo: boolean;
   rating: number | null;
   reviewCount: number;
 }

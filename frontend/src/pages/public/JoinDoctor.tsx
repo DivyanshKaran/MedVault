@@ -9,6 +9,7 @@ import { api, fieldError } from '../../lib/api.ts';
 import { toJpeg } from '../../lib/image.ts';
 import { homeFor, useAuthActions, useMe, useNow } from '../../lib/session.tsx';
 import type { Credential, OwnDoctor, User } from '../../lib/types.ts';
+import { ArchMark } from '../../ui/ArchMark.tsx';
 import { Async, ErrorNote } from '../../ui/Async.tsx';
 import { Button, ButtonLink } from '../../ui/Button.tsx';
 import { TextField, formValues } from '../../ui/Field.tsx';
@@ -202,7 +203,7 @@ function Questions({ onLeave }: { onLeave: () => void }) {
           type="number"
           min={0}
           required
-          hint="Patients pay you directly. MedVault takes nothing."
+          hint="Patients pay you directly. Ashlar takes nothing."
           {...field('consultationFee')}
         />
       </Flow>
@@ -376,7 +377,7 @@ function Papers({ user, onDone }: { user: User; onDone: () => void }) {
 const Finished = ({ user }: { user: User }) => (
   <main id="main" className="sent dark">
     <div className="sent-in">
-      <CheckCircle size={56} weight="fill" aria-hidden="true" />
+      <ArchMark size={104} build />
       <Page title={`Thank you, ${user.name}`}>
         <p className="lead">Your papers are with the administrators. You get a message as soon as they have looked.</p>
         <p>You can already open times in your week. They become bookable the moment you are verified.</p>

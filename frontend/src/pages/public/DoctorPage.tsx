@@ -9,7 +9,7 @@ import type { Doctor, Review, Slot } from '../../lib/types.ts';
 import { Async } from '../../ui/Async.tsx';
 import { ButtonLink } from '../../ui/Button.tsx';
 import { Portrait } from '../../ui/Portrait.tsx';
-import { DemoTag, Rating, rupees, Verified } from '../../ui/Status.tsx';
+import { Rating, rupees, Verified } from '../../ui/Status.tsx';
 import { Stars } from '../../ui/Stars.tsx';
 import { NotFound } from './NotFound.tsx';
 
@@ -24,15 +24,7 @@ export function DoctorPage() {
   if (doctor.error instanceof ApiError && doctor.error.status === 404) return <NotFound what="This doctor is not listed" />;
   const name = doctor.data ? `Dr. ${doctor.data.firstName} ${doctor.data.lastName}` : 'Doctor';
   return (
-    <Page
-      title={name}
-      back={{ to: '/doctors', label: 'All doctors' }}
-      heading={
-        <>
-          {name} {doctor.data?.isDemo && <DemoTag />}
-        </>
-      }
-    >
+    <Page title={name} back={{ to: '/doctors', label: 'All doctors' }} heading={<>{name}</>}>
       <Async query={doctor}>
         {(d) => (
           <div className="profile">
@@ -45,7 +37,7 @@ export function DoctorPage() {
                   </p>
                   <p className="muted">{[d.hospitalAffiliation, d.city, d.state].filter(Boolean).join(', ')}</p>
                   <Rating value={d.rating} count={d.reviewCount} />
-                  {!d.isDemo && <Verified />}
+                  <Verified />
                 </div>
               </div>
               <Section title="Training and experience">

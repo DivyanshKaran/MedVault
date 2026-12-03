@@ -8,6 +8,9 @@ chmod 700 "$UPLOAD_DIR"
 
 (as_node node scripts/migrate.js)
 
-# The web process never sees the database administrator's password.
-unset DB_ADMIN_USER DB_ADMIN_PASSWORD
+# The administrator from ADMIN_EMAIL and ADMIN_PASSWORD, once. A mistake there must not keep the site down.
+(as_node node scripts/create-admin.js --from-env) || true
+
+# The web process never sees these passwords.
+unset DB_ADMIN_USER DB_ADMIN_PASSWORD ADMIN_PASSWORD SAMPLE_PASSWORD
 as_node node src/index.js

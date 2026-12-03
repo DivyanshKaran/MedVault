@@ -10,8 +10,10 @@ export const connectionOptions = {
   charset: 'utf8mb4',
   dateStrings: true, // appointment times are wall-clock values; never let the driver shift them
   // MySQL 8's default login needs the server's public key. Fetching it without TLS is only safe on this machine
-  // or inside Railway's private network, which is encrypted (WireGuard). Any other database has to use DB_SSL.
-  allowPublicKeyRetrieval: ['127.0.0.1', 'localhost', '::1'].includes(config.DB_HOST) || config.DB_HOST.endsWith('.railway.internal'),
+  // or inside the host's private network: Railway's names end in .railway.internal, Render's have no dot (mysql-ab12).
+  // Any other database has to use DB_SSL.
+  allowPublicKeyRetrieval: ['127.0.0.1', 'localhost', '::1'].includes(config.DB_HOST) || config.DB_HOST.endsWith('.railway.internal')
+    || (process.env.RENDER === 'true' && !config.DB_HOST.includes('.')),
   ssl: config.DB_SSL ? { minVersion: 'TLSv1.2' } : undefined,
 };
 

@@ -1,6 +1,7 @@
 import { Check, HandPalm, X } from '@phosphor-icons/react';
 
 type Answer = 'yes' | 'ask' | 'no';
+const WHO = ['You', 'A doctor you booked', 'Other doctors', 'Administrators'];
 const ROWS: [string, Answer, Answer, Answer, Answer][] = [
   ['Your name and the time of a visit', 'yes', 'yes', 'no', 'yes'],
   ['Why you are coming', 'yes', 'yes', 'no', 'no'],
@@ -17,7 +18,7 @@ export const AccessTable = () => (
       <thead>
         <tr>
           <td />
-          {['You', 'A doctor you booked', 'Other doctors', 'Administrators'].map((h) => (
+          {WHO.map((h) => (
             <th key={h} scope="col">
               {h}
             </th>
@@ -31,7 +32,7 @@ export const AccessTable = () => (
             {answers.map((a, i) => {
               const [AnswerIcon, text] = SAYS[a];
               return (
-                <td key={i} className={`access-${a}`}>
+                <td key={i} className={`access-${a}`} data-who={WHO[i]}>
                   <AnswerIcon size={18} weight="bold" aria-hidden="true" /> {text}
                 </td>
               );

@@ -405,6 +405,10 @@ describe('emergencies, reviews, issues and admin', () => {
     assert.equal(await search({ date: day(90) }), undefined);
     const { body } = await doc.post('/doctors/me/photo', form({}, jpg, 'me.jpg', 'image/jpeg'));
     assert.equal((await anon.get(body.photoUrl.replace('/api', ''))).headers.get('content-type'), 'image/jpeg');
+    const free = async () => (await anon.get('/doctors/availability')).body.find((x) => x.day === day(60))?.free ?? 0;
+    const before = await free();
+    await doc.post('/slots/create', { slotDate: day(60), slotTimes: ['09:00', '09:30'] });
+    assert.equal(await free(), before + 2);
     assert.ok((await anon.get('/doctors/facets')).body.cities.some((c) => c.name === 'Ranchi'));
   });
 
@@ -415,7 +419,7 @@ describe('emergencies, reviews, issues and admin', () => {
   });
 
   test('errors do not leak internals; security headers are set', async () => {
-    const res = await fetch(`${app.base}/api/auth/login`, { method: 'POST', headers: { origin: ORIGIN, 'x-requested-with': 'medvault', 'content-type': 'application/json' }, body: '{bad' });
+    const res = await fetch(`${app.base}/api/auth/login`, { method: 'POST', headers: { origin: ORIGIN, 'x-requested-with': 'ashlar', 'content-type': 'application/json' }, body: '{bad' });
     assert.equal(res.status, 400);
     assert.deepEqual(await res.json(), { message: 'Invalid request.' });
     assert.match(res.headers.get('content-security-policy'), /default-src 'none'/);

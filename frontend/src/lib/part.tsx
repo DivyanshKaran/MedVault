@@ -2,29 +2,53 @@ import { lazy, Suspense, type ComponentType } from 'react';
 import { Skeleton } from '../ui/Async.tsx';
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-const RELOADED = 'medvault:reloaded-at';
+const RELOADS = 'ashlar:reloads';
 
 /** The code for a screen could not be fetched: no connection, or the server is restarting. */
-export class PartUnavailable extends Error {}
+export class PartUnavailable extends Error {
+  constructor(readonly serverAway: boolean) {
+    super('The code of this screen could not be loaded');
+  }
+}
+
+export const serverAnswers = () =>
+  window.fetch('/mark.svg', { cache: 'no-store' }).then(
+    (r) => r.ok,
+    () => false,
+  );
+
+/** At most two automatic reloads a minute, so a file that is really missing cannot cause an endless loop. */
+function mayReload(now = Date.now()) {
+  const recent = (JSON.parse(sessionStorage.getItem(RELOADS) ?? '[]') as number[]).filter((t) => now - t < 60_000);
+  if (recent.length >= 2) return false;
+  sessionStorage.setItem(RELOADS, JSON.stringify([...recent, now]));
+  return true;
+}
 
 /**
  * Fetching a screen's code can fail on a weak connection, and always fails in a tab that was open while a new version
- * was installed, because the old file is gone. So: try again, then load the page afresh once, and only then give up.
+ * was installed, because the old file is gone. Browsers remember a failed import, so asking again does not help: the
+ * page has to be loaded afresh, but only once the server answers, or the person would lose the app for a blank page.
  */
-export async function fetchPart<T>(load: () => Promise<T>, reload = () => window.location.reload(), pause = wait): Promise<T> {
-  for (const delay of [400, 1500, 0]) {
-    try {
-      return await load();
-    } catch {
-      if (delay) await pause(delay);
+export async function fetchPart<T>(
+  load: () => Promise<T>,
+  { reload = () => window.location.reload(), pause = wait, answers = serverAnswers } = {},
+): Promise<T> {
+  try {
+    return await load();
+  } catch {
+    let away = true;
+    for (const delay of [300, 1000, 2000, 3000]) {
+      await pause(delay);
+      if (!(await answers())) continue;
+      away = false;
+      if (!mayReload()) break;
+      reload();
+      await pause(10_000); // the page is going away; keep showing the placeholder until it does
+      break;
     }
+    throw new PartUnavailable(away);
   }
-  if (navigator.onLine && Date.now() - Number(sessionStorage.getItem(RELOADED) ?? 0) > 20_000) {
-    sessionStorage.setItem(RELOADED, String(Date.now()));
-    reload();
-    await pause(10_000); // the page is going away; keep showing the placeholder until it does
-  }
-  throw new PartUnavailable();
 }
 
 /** Each area is its own download: a patient never fetches the administrator's screens. */

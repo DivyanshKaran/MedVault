@@ -1,4 +1,4 @@
-# MedVault
+# Ashlar
 
 Connects patients with verified doctors: appointments, emergency requests, medical records shared by consent, and digital prescriptions.
 
@@ -11,9 +11,8 @@ Needs Node 22.9+ and Docker (for a local MySQL).
 
 ```bash
 ./run.sh               # first run creates the secrets and the database; then http://localhost:5173
-./run.sh demo          # load demo doctors and patients, marked "Demo" everywhere
-./run.sh demo remove   # delete them and everything attached to them
-./run.sh admin         # create an administrator; sign in at the same place as everyone else
+./run.sh admin         # create an administrator, or fill in ADMIN_EMAIL and ADMIN_PASSWORD in backend/.env and start
+./run.sh sample        # 12 sample doctors (Indore, Pune, Delhi, Chennai) and 6 patients; --remove takes them out
 ./run.sh test          # everything below
 ./run.sh stop          # stop the database container
 ```
@@ -24,7 +23,7 @@ To use your own MySQL instead, edit `DB_*` in `backend/.env` and empty `DEV_DB_C
 
 - Backend: every access rule, against a real database.
 - Frontend: types, lint (including accessibility rules), unit tests of the time, visit and schedule logic.
-- Browser: the main journeys of all roles on the production build with Vercel's headers, from a browser in another time zone, plus a WCAG 2.2 AA scan and a sideways-scroll check of every screen at desktop and 360 px. Needs Google Chrome.
+- Browser: the main journeys of all roles on the production build with Vercel's headers, in Chrome and Firefox set to another time zone, plus a WCAG 2.2 AA scan and a sideways-scroll check of every screen at desktop and 360 px. Needs Google Chrome.
 - Known vulnerabilities in what is shipped.
 
 CI (`.github/workflows/ci.yml`) runs the same.
@@ -58,7 +57,7 @@ openssl rand -base64 32   # DATA_ENCRYPTION_KEY - if you lose it, documents cann
 | `ORIGIN_SECRET`, `DATA_ENCRYPTION_KEY` | from above |
 | `DB_HOST`, `DB_PORT`, `DB_NAME` | `${{MySQL.MYSQLHOST}}`, `${{MySQL.MYSQLPORT}}`, `${{MySQL.MYSQLDATABASE}}` |
 | `DB_ADMIN_USER`, `DB_ADMIN_PASSWORD` | `${{MySQL.MYSQLUSER}}`, `${{MySQL.MYSQLPASSWORD}}` |
-| `DB_USER`, `DB_PASSWORD` | `medvault` and a new random password. The account is created for you |
+| `DB_USER`, `DB_PASSWORD` | `ashlar` and a new random password. The account is created for you |
 | `RESEND_API_KEY`, `MAIL_FROM` | optional, for email. Railway blocks SMTP below the Pro plan, Resend works over HTTPS |
 
 Each start migrates the database with the administrator account and then runs the app without it.
@@ -69,12 +68,20 @@ Each start migrates the database with the administrator account and then runs th
 2. Environment variables: `BACKEND_URL` = `https://your-service.up.railway.app` (no trailing slash) and the same `ORIGIN_SECRET`. Do not prefix them with `VITE_`: that would publish them.
 3. Deploy, then set `APP_ORIGIN` on Railway to the final address. Preview deployments can be viewed but not signed in to, because their address differs.
 
+### Render instead of Railway
+
+Ashlar needs MySQL. Render's managed database is Postgres, which does not work, so run MySQL there as a [private service](https://render.com/docs/deploy-mysql) (paid):
+
+1. **MySQL**: new Private Service from a copy of `render-examples/mysql`, with a disk mounted at exactly `/var/lib/mysql` and `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_ROOT_PASSWORD` set.
+2. **Backend**: new Web Service from this repository, Root Directory `backend`, Docker, **same region and workspace**, a paid instance with a disk at `/data`, health check `/api/health`. Render's private network is closed to everything else, so a backend on Railway cannot reach this database.
+3. Variables as in the table above, except: `DB_HOST` is the name in the MySQL service's Connect menu without the port (like `mysql-ab12`), `DB_PORT` `3306`, `DB_NAME` the `MYSQL_DATABASE`, `DB_ADMIN_USER` `root`, `DB_ADMIN_PASSWORD` the `MYSQL_ROOT_PASSWORD`. `DB_USER` must differ from `MYSQL_USER`.
+4. In Vercel, `BACKEND_URL` is the backend's `https://....onrender.com` address.
+
+Sample people: open the backend service's **Shell** and run `npm run sample-people`. They are listed like real doctors, so run `npm run sample-people -- --remove` before real patients use the site.
+
 ### 3. First administrator and check
 
-```bash
-railway ssh            # in the backend service
-npm run create-admin
-```
+Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` on the backend service and deploy. Once you can sign in, delete `ADMIN_PASSWORD` there. Or run `npm run create-admin` in the service's shell.
 
 Then:
 
@@ -106,7 +113,7 @@ Then:
 | Scraping the directory | Rate limits; no contact details in it | The directory is public by design |
 | Stolen database backup | Documents, identity numbers and second-step secrets are encrypted with a key that is not in it | Names, conditions and notes are readable |
 
-Known limits: no check that an email address belongs to the person; password reset needs email configured; no native notifications; one backend instance (rate limits are in memory, and Railway volumes do not allow replicas). MedVault takes no payments.
+Known limits: no check that an email address belongs to the person; password reset needs email configured; no native notifications; one backend instance (rate limits are in memory, and Railway volumes do not allow replicas). Ashlar takes no payments.
 
 ## Upgrading from the Spring Boot version
 

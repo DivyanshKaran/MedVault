@@ -214,7 +214,7 @@ function Move({ visit, onClose }: { visit: Visit; onClose: () => void }) {
                 }}
               />
               {day && (
-                <fieldset>
+                <fieldset key={day} className="times-in">
                   <legend>{fmtLongDay(day)}</legend>
                   <div className="times">
                     {times.map((t) => (

@@ -10,6 +10,8 @@ export class ApiError extends Error {
   }
 }
 
+const unreachable = () => new ApiError(0, navigator.onLine ? 'Ashlar cannot be reached right now.' : 'You are offline.');
+
 let onSignedOut = () => {};
 export const whenSignedOut = (handler: () => void) => {
   onSignedOut = handler;
@@ -27,20 +29,28 @@ async function request<T>(method: string, path: string, body?: unknown, backgrou
       method,
       credentials: 'same-origin',
       headers: {
-        'X-Requested-With': 'medvault',
+        'X-Requested-With': 'ashlar',
         ...(background ? { 'X-Background': '1' } : {}),
         ...(body !== undefined && !isForm ? { 'Content-Type': 'application/json' } : {}),
       },
       body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     });
   } catch {
-    throw new ApiError(0, navigator.onLine ? 'MedVault cannot be reached right now.' : 'You are offline.');
+    throw unreachable();
   }
-  const data: unknown = response.headers.get('content-type')?.includes('json') ? await response.json().catch(() => null) : null;
+  let data: unknown = null;
+  if (response.headers.get('content-type')?.includes('json')) {
+    try {
+      data = await response.json();
+    } catch {
+      // The connection broke off in the middle. Handing on "nothing" as the answer would crash the screen that asked.
+      if (response.ok) throw unreachable();
+    }
+  }
   if (response.ok) return data as T;
   if (response.status === 401 && !path.startsWith('/auth/')) onSignedOut();
   const message = (data as { message?: string } | null)?.message;
-  throw new ApiError(response.status, message ?? 'MedVault cannot be reached right now.');
+  throw new ApiError(response.status, message ?? 'Ashlar cannot be reached right now.');
 }
 
 export const api = {

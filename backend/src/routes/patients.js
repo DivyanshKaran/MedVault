@@ -62,7 +62,7 @@ export default function patientRoutes() {
       all('SELECT request_date_time, condition_description, urgency_level, status FROM emergency_requests WHERE patient_id = ?'),
     ]);
     await audit(req, 'EXPORT_DATA', 'patient', req.params.id);
-    res.set('Content-Disposition', 'attachment; filename="medvault-my-data.json"').json({
+    res.set('Content-Disposition', 'attachment; filename="ashlar-my-data.json"').json({
       exportedAt: new Date().toISOString(), note: 'Uploaded documents are not inside this file. Download them from Records.',
       profile: toDto(await find(req.params.id)), conditions, prescriptions, appointments, urgentRequests,
       records: records.map(({ file_url, created_by, patient_id, aadhaar_number, ...rest }) => ({ ...rest, aadhaar_number: decryptText(aadhaar_number, 'aadhaar') })),

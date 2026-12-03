@@ -8,7 +8,14 @@ const root = path.resolve(import.meta.dirname, '..');
 const vercel = JSON.parse(readFileSync(path.join(root, 'vercel.json'), 'utf8'));
 const env = { BACKEND_URL: 'http://127.0.0.1:4100', ORIGIN_SECRET: '', ...process.env };
 const fill = (text, names) => names.reduce((t, name) => t.replaceAll(`$${name}`, env[name]), text);
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.woff2': 'font/woff2',
+};
 const [proxy] = vercel.routes;
 
 http
@@ -29,7 +36,8 @@ http
     for (const { source, headers } of vercel.headers) {
       if (!new RegExp(`^${source}$`).test(url.pathname)) continue;
       // Plain http on localhost: the two https-only instructions would break it.
-      for (const { key, value } of headers) if (key !== 'Strict-Transport-Security') res.setHeader(key, value.replace('; upgrade-insecure-requests', ''));
+      for (const { key, value } of headers)
+        if (key !== 'Strict-Transport-Security') res.setHeader(key, value.replace('; upgrade-insecure-requests', ''));
     }
     let file = path.join(root, 'dist', path.normalize(url.pathname));
     if (!existsSync(file) || statSync(file).isDirectory()) {

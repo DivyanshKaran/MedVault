@@ -3,7 +3,7 @@ import { groupBy } from '../lib/group.ts';
 import { dayOf, fmtRelativeDay, fmtTime } from '../lib/time.ts';
 import type { DoctorListing } from '../lib/types.ts';
 import { Portrait } from './Portrait.tsx';
-import { DemoTag, Rating, rupees, Verified } from './Status.tsx';
+import { Rating, rupees, Verified } from './Status.tsx';
 
 export function DoctorRow({ doctor: d, today }: { doctor: DoctorListing; today: string }) {
   const name = `Dr. ${d.firstName} ${d.lastName}`;
@@ -13,7 +13,7 @@ export function DoctorRow({ doctor: d, today }: { doctor: DoctorListing; today: 
       <Portrait name={name} photo={d.photoUrl} size="m" />
       <div className="doctor-info">
         <h2>
-          <Link to={`/doctors/${d.id}`}>{name}</Link> {d.isDemo && <DemoTag />}
+          <Link to={`/doctors/${d.id}`}>{name}</Link>
         </h2>
         <p>
           {d.specialization}
@@ -23,7 +23,7 @@ export function DoctorRow({ doctor: d, today }: { doctor: DoctorListing; today: 
         <p>
           <Rating value={d.rating} count={d.reviewCount} />
         </p>
-        {!d.isDemo && <Verified />}
+        <Verified />
         <p className="doctor-fee">
           <strong>{rupees(d.consultationFee)}</strong> <span className="muted">per visit</span>
         </p>

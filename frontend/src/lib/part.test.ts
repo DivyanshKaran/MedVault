@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { beforeEach, expect, it, vi } from 'vitest';
 import { fetchPart, PartUnavailable } from './part.tsx';
 
@@ -9,24 +8,29 @@ beforeEach(() => {
     getItem: (k: string) => store.get(k) ?? null,
     setItem: (k: string, v: string) => store.set(k, v),
   });
-  vi.stubGlobal('navigator', { onLine: true });
 });
-const now = () => Promise.resolve();
+const gone = () => Promise.reject(new Error('gone'));
+const options = (answers: () => Promise<boolean>) => ({ reload: vi.fn(), pause: () => Promise.resolve(), answers });
 
-it('survives a hiccup', async () => {
-  const load = vi.fn().mockRejectedValueOnce(new Error()).mockResolvedValue('screen');
-  expect(await fetchPart(load, vi.fn(), now)).toBe('screen');
+it('does nothing special when all is well', async () => {
+  const o = options(() => Promise.resolve(true));
+  expect(await fetchPart(() => Promise.resolve('screen'), o)).toBe('screen');
+  expect(o.reload).not.toHaveBeenCalled();
 });
-it('reloads once for a new version, and does not loop', async () => {
-  const reload = vi.fn();
-  const load = () => Promise.reject(new Error('gone'));
-  await expect(fetchPart(load, reload, now)).rejects.toBeInstanceOf(PartUnavailable);
-  await expect(fetchPart(load, reload, now)).rejects.toBeInstanceOf(PartUnavailable);
-  expect(reload).toHaveBeenCalledTimes(1);
+it('reloads for a new version, but never in a loop', async () => {
+  const o = options(() => Promise.resolve(true));
+  for (let i = 0; i < 5; i += 1) await expect(fetchPart(gone, o)).rejects.toBeInstanceOf(PartUnavailable);
+  expect(o.reload).toHaveBeenCalledTimes(2);
 });
-it('does not reload when offline, which would lose the page', async () => {
-  vi.stubGlobal('navigator', { onLine: false });
-  const reload = vi.fn();
-  await expect(fetchPart(() => Promise.reject(new Error()), reload, now)).rejects.toBeInstanceOf(PartUnavailable);
-  expect(reload).not.toHaveBeenCalled();
+it('waits for a restarting server before reloading', async () => {
+  const answers = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(false).mockResolvedValue(true);
+  const o = options(answers);
+  await expect(fetchPart(gone, o)).rejects.toBeInstanceOf(PartUnavailable);
+  expect(answers).toHaveBeenCalledTimes(3);
+  expect(o.reload).toHaveBeenCalledTimes(1);
+});
+it('keeps the page when there is no connection', async () => {
+  const o = options(() => Promise.resolve(false));
+  await expect(fetchPart(gone, o)).rejects.toBeInstanceOf(PartUnavailable);
+  expect(o.reload).not.toHaveBeenCalled();
 });

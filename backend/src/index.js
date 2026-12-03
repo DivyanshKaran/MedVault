@@ -7,7 +7,11 @@ await db.query('SELECT 1 FROM sessions LIMIT 1').catch((err) => {
   process.exit(1);
 });
 
-const server = createApp().listen(config.PORT, config.isProduction ? '::' : '127.0.0.1', () => console.log(`MedVault API listening on port ${config.PORT}`));
+if (!await db.one("SELECT 1 FROM users WHERE LOWER(role) = 'admin' AND is_active = 1 LIMIT 1")) {
+  console.warn('\nNo administrator yet: doctors who register stay hidden, because nobody can check their documents.\nSet ADMIN_EMAIL and ADMIN_PASSWORD (locally in backend/.env) and start again.\n');
+}
+
+const server = createApp().listen(config.PORT, config.isProduction ? '::' : '127.0.0.1', () => console.log(`Ashlar API listening on port ${config.PORT}`));
 
 server.keepAliveTimeout = 65_000; // longer than the proxy in front, which otherwise reuses closed connections
 

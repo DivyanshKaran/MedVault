@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { lazy, Suspense, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import {
   createBrowserRouter,
   isRouteErrorResponse,
@@ -12,7 +12,7 @@ import {
 import { Page } from './layout/Page.tsx';
 import { Frame, Shell } from './layout/Shell.tsx';
 import { ApiError } from './lib/api.ts';
-import { fetchPart, part, PartUnavailable } from './lib/part.tsx';
+import { fetchPart, part, PartUnavailable, serverAnswers } from './lib/part.tsx';
 import { homeFor, useMe } from './lib/session.tsx';
 import type { Role } from './lib/types.ts';
 import { Landing } from './pages/public/Landing.tsx';
@@ -81,15 +81,28 @@ function Home() {
 
 function Crash() {
   const error = useRouteError();
-  if (isRouteErrorResponse(error) && error.status === 404) return <NotFound />;
   const unavailable = error instanceof PartUnavailable;
+  const serverAway = unavailable && error.serverAway;
+  useEffect(() => {
+    if (!unavailable) return;
+    // Come back by itself once a server that was away answers again.
+    let wasAway = serverAway;
+    const timer = setInterval(() => {
+      void serverAnswers().then((here) => {
+        if (here && wasAway) window.location.reload();
+        wasAway ||= !here;
+      });
+    }, 2500);
+    return () => clearInterval(timer);
+  }, [unavailable, serverAway]);
+  if (isRouteErrorResponse(error) && error.status === 404) return <NotFound />;
   return (
     <div>
       <Page title={unavailable ? 'This page could not be loaded' : 'This screen stopped working'} narrow>
         <div className="stack">
           <p>
             {unavailable
-              ? 'MedVault did not answer. Either the connection is interrupted, or the server is restarting. Nothing you saved is lost.'
+              ? 'Ashlar did not answer. Either the connection is interrupted, or the server is restarting. This page continues by itself as soon as it can. Nothing you saved is lost.'
               : 'That is our mistake, not yours. Nothing you saved is lost. Loading the page again usually helps.'}
           </p>
           <div className="row">

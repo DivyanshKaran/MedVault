@@ -1,7 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { db, bool, iso, placeholders } from '../db.js';
-import { isDemoEmail } from '../lib/demo.js';
 import { discardUpload, sendStored, storeUpload, uploadSingle } from '../lib/files.js';
 import { isSelf, requireAuth, requireRole } from '../lib/guards.js';
 import { badRequest, date, forbidden, notFound, optNumber, optText, optional, parse, phone, text } from '../lib/http.js';
@@ -13,7 +12,7 @@ const publicDto = (d) => ({
   hospitalAffiliation: d.hospital_affiliation, city: d.city, state: d.state,
   // Only photos stored by us: a link to another site would let that site track visitors.
   photoUrl: d.profile_picture_url?.startsWith('/api/doctors/') ? d.profile_picture_url : null,
-  consultationFee: d.consultation_fee, isVerified: bool(d.is_verified), isDemo: isDemoEmail(d.email),
+  consultationFee: d.consultation_fee, isVerified: bool(d.is_verified),
   rating: d.rating === null || d.rating === undefined ? null : Math.round(Number(d.rating) * 10) / 10, reviewCount: d.review_count ?? 0,
 });
 const fullDto = (d) => ({
@@ -79,6 +78,16 @@ export default function doctorRoutes(limits) {
     // Soonest first; doctors who publish no times come last.
     doctors.sort((a, b) => (a.nextOpenings[0] ?? '9999').localeCompare(b.nextOpenings[0] ?? '9999'));
     res.json(doctors);
+  });
+
+  // How many times are free on each of the next days, over all doctors.
+  r.get('/availability', async (req, res) => {
+    const rows = await db.query(
+      `SELECT s.slot_date AS day, COUNT(*) AS free FROM doctor_slots s
+         JOIN healthcare_professionals d ON d.professional_id = s.doctor_id JOIN users u ON u.user_id = d.user_id
+        WHERE ${LISTED} AND s.is_available = 1 AND TIMESTAMP(s.slot_date, s.slot_time) > NOW() AND s.slot_date < CURDATE() + INTERVAL 90 DAY
+        GROUP BY s.slot_date ORDER BY s.slot_date`);
+    res.json(rows);
   });
 
   r.get('/facets', async (req, res) => {

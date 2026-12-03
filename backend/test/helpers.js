@@ -6,9 +6,9 @@ import path from 'node:path';
 
 // Needs a disposable MySQL/MariaDB database whose name contains "test" (see README).
 process.env.NODE_ENV = 'test';
-process.env.DB_NAME ??= 'medvault_test';
+process.env.DB_NAME ??= 'ashlar_test';
 assert.match(process.env.DB_NAME, /test/, 'refusing to run tests against a database not named *test*');
-process.env.UPLOAD_DIR = await fs.mkdtemp(path.join(os.tmpdir(), 'medvault-test-'));
+process.env.UPLOAD_DIR = await fs.mkdtemp(path.join(os.tmpdir(), 'ashlar-test-'));
 process.env.DATA_ENCRYPTION_KEY ??= crypto.randomBytes(32).toString('base64');
 process.env.LEGACY_UPLOAD_DIRS = path.join(process.env.UPLOAD_DIR, 'legacy');
 
@@ -41,7 +41,7 @@ class Client {
     const res = await fetch(`${this.base}/api${url}`, {
       method,
       headers: {
-        origin: ORIGIN, 'x-requested-with': 'medvault', cookie: this.cookie,
+        origin: ORIGIN, 'x-requested-with': 'ashlar', cookie: this.cookie,
         ...(body && !isForm ? { 'content-type': 'application/json' } : {}), ...headers,
       },
       body: isForm ? body : body && JSON.stringify(body),

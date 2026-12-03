@@ -1,5 +1,5 @@
 import { X } from '@phosphor-icons/react';
-import { useEffect, useRef, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Brand } from '../ui/Brand.tsx';
 import { Button } from '../ui/Button.tsx';
@@ -38,8 +38,10 @@ export function Flow({
   children,
 }: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
+  const [shown, setShown] = useState({ step, way: 'forward' });
+  if (shown.step !== step) setShown({ step, way: step > shown.step ? 'forward' : 'back' });
   useEffect(() => {
-    document.title = `${title} | MedVault`;
+    document.title = `${title} | Ashlar`;
   }, [title]);
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
@@ -57,6 +59,7 @@ export function Flow({
         <form
           id="flow-form"
           className="flow-step"
+          data-way={shown.way}
           key={question}
           onSubmit={(e: FormEvent<HTMLFormElement>) => {
             e.preventDefault();

@@ -1,11 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Page, type Route } from '@playwright/test';
 
-const PASSWORD = 'demo-visit-2468';
-const KAVYA = 'kavya.iyer@demo.invalid';
-const ANANYA = 'ananya.rao@demo.invalid';
-const ADMIN = 'e2e.admin@demo.invalid'; // created by ./run.sh test
-const pdf = { name: 'scan.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%demo\n') };
+const PASSWORD = 'test-visit-2468';
+const KAVYA = 'kavya.iyer@example.test';
+const ANANYA = 'ananya.rao@example.test';
+const ADMIN = 'e2e.admin@example.test'; // created by ./run.sh test
+const pdf = { name: 'scan.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%test\n') };
 
 /** A signed-in person in their own browser. Any script error or blocked resource fails the test. */
 const problems: string[] = [];
@@ -27,43 +27,153 @@ async function person(browser: Browser, email?: string, options: Parameters<Brow
 }
 test.afterEach(() => expect(problems.splice(0)).toEqual([]));
 
-test('a visitor searches, picks a time, joins, and the choice survives', async ({ browser }) => {
+const next = (page: Page) => page.locator('.flow-actions').getByRole('button').last().click();
+const question = (page: Page, text: string) => expect(page.getByRole('heading', { level: 1 })).toHaveText(text);
+
+test('a visitor goes from the landing page to a requested visit without losing anything', async ({ browser }) => {
   const page = await person(browser);
   await page.goto('/');
-  await expect(page.locator('.doctor')).toHaveCount(8);
-  await page.getByRole('button', { name: 'Pediatrician' }).click();
+  await expect(page.locator('.board li')).toHaveCount(6);
+  await page.getByLabel('Where?').selectOption('Kochi');
+  await page.locator('.hero-search').getByRole('button', { name: 'Search' }).click();
   await expect(page.locator('.doctor')).toHaveCount(1);
-  await page.getByRole('button', { name: 'Clear search' }).click();
-  await page.getByLabel('City').selectOption('Kochi');
-  await page.locator('.time').first().click();
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Dr. Joseph Kurian');
+  await page.getByRole('link', { name: 'All times' }).click();
+
+  await question(page, 'When would suit you?');
   await expect(page.getByText('local time at the clinic')).toBeVisible(); // this browser is in New York
-  const chosen = await page.locator('.time[aria-pressed=true]').textContent();
-  await page.getByRole('button', { name: 'Sign in to book' }).click();
-  await page.getByRole('link', { name: 'Create a patient account' }).click();
+  await page.locator('.day-open').last().click();
+  await page.locator('.pick-time .time').first().click();
+  const chosen = await page.locator('.summary dd').first().textContent();
+  await next(page);
+  await page.getByText('First visit').click();
+  await page.getByLabel('In your own words').fill('Knee pain');
+  await page.locator('.flow-actions').getByRole('button', { name: 'Back' }).click();
+  await next(page);
+  await expect(page.getByLabel('In your own words')).toHaveValue('Knee pain'); // going back loses nothing
+  expect(page.url()).not.toContain('Knee'); // and nothing medical is in the address
+  await next(page);
+
+  await question(page, 'Who is coming?');
   await page.getByLabel('First name').fill('Asha');
   await page.getByLabel('Last name').fill('Menon');
   await page.getByLabel('Date of birth').fill('1990-05-01');
   await page.getByLabel('Phone').fill('12');
-  await page.getByLabel('Email').fill(`asha-${Date.now()}@demo.invalid`);
+  await page.getByLabel('Email').fill(`asha-${Date.now()}@example.test`);
   await page.getByLabel('Password').fill('four quiet green rivers');
-  await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByText('This is not a valid phone number.')).toBeVisible(); // next to the field, nothing lost
+  await page.locator('.flow-actions').getByRole('button', { name: 'Back' }).click();
+  await next(page);
+  await expect(page.getByLabel('First name')).toHaveValue('Asha');
+  await page.getByLabel('Password').fill('four quiet green rivers'); // only this is asked again
+  await next(page);
+  await expect(page.getByText('This is not a valid phone number.')).toBeVisible();
   await page.getByLabel('Phone').fill('+91 98765 43210');
-  await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.locator('.time[aria-pressed=true]')).toHaveText(chosen!);
-  await page.getByRole('button', { name: 'Continue' }).click();
-  await page.getByLabel('What is it about?').fill('Knee pain');
-  await page.getByRole('button', { name: 'Ask for this visit' }).click();
+  await next(page);
+
+  await question(page, 'Is everything right?');
+  await expect(page.locator('.check-card')).toContainText(chosen!);
+  await expect(page.locator('.check-card')).toContainText('First visit: Knee pain');
+  await next(page);
+  await question(page, 'Sent to Dr. Joseph Kurian');
+  await page.getByRole('link', { name: 'Open the visit' }).click();
   await expect(page.locator('.ticket')).toContainText('Waiting for the doctor');
   await page.getByRole('button', { name: 'Choose another time' }).click();
-  await page.getByRole('dialog').locator('.day-open').last().click();
+  await page.getByRole('dialog').locator('.day-open').first().click();
   await page.getByRole('dialog').locator('.time').last().click();
   await page.getByRole('button', { name: 'Send new time' }).click();
   await expect(page.getByText('New time sent')).toBeVisible();
   await page.getByRole('button', { name: 'Cancel visit' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel visit' }).click();
   await expect(page.locator('.ticket')).toContainText('Cancelled');
+});
+
+test('the landing page stands on its own before any doctor is listed', async ({ browser }) => {
+  const page = await person(browser);
+  await page.route('**/api/doctors', (route) => route.fulfill({ json: [] }));
+  await page.route('**/api/doctors/facets', (route) => route.fulfill({ json: { specialties: [], cities: [] } }));
+  await page.route('**/api/doctors/availability', (route) => route.fulfill({ json: [] }));
+  await page.goto('/');
+  await expect(page.locator('.hero .block-mark')).toBeVisible();
+  await expect(page.locator('.board, .hero-search, .kinds-wall')).toHaveCount(0);
+  await page.getByRole('switch').click();
+  await expect(page.getByText('Open to the doctor you chose')).toBeVisible();
+  const cell = page.getByRole('button', { name: 'Tuesday 10:00' });
+  await cell.click();
+  await cell.press('ArrowDown');
+  await page.keyboard.press('Space');
+  await expect(page.locator('.paint')).toContainText('1 hour open. Patients could now book 2 visits.');
+  await page.locator('.hero').getByRole('link', { name: 'Create your account' }).click();
+  await question(page, 'Create your account');
+});
+
+test('whoever asks for less motion gets none, and still sees everything', async ({ browser }) => {
+  const page = await person(browser, undefined, { reducedMotion: 'reduce' });
+  await page.goto('/');
+  await expect(page.locator('.hero h1')).toBeVisible();
+  const moving = await page.evaluate(
+    () => document.getAnimations().filter((a) => Number(a.effect?.getComputedTiming().endTime) > 50).length,
+  );
+  expect(moving).toBe(0);
+  await page.goto((await page.locator('.board a').first().getAttribute('href'))!);
+  await question(page, 'What is the visit about?');
+  await expect(page.locator('.flow-step')).toHaveCSS('opacity', '1');
+});
+
+test('a time that somebody else takes in the meantime is explained, not lost', async ({ browser }) => {
+  const [slow, fast] = [await person(browser, KAVYA), await person(browser, 'nisha.verma@example.test')];
+  await slow.goto('/doctors?city=Pune');
+  const link = (await slow.locator('.time').last().getAttribute('href'))!;
+  for (const page of [slow, fast]) {
+    await page.goto(link);
+    await page.getByText('Follow-up').click();
+    await next(page);
+    await question(page, 'Is everything right?');
+  }
+  await next(fast);
+  await question(fast, 'Sent to Dr. Meenal Deshpande');
+  await next(slow);
+  await question(slow, 'When would suit you?');
+  await expect(slow.getByText('is no longer free')).toBeVisible();
+});
+
+test('broken links and interrupted loading never end in a dead screen', async ({ browser }) => {
+  const page = await person(browser);
+  await page.goto('/doctors');
+  const id = (await page.locator('.doctor h2 a').first().getAttribute('href'))!.split('/').pop();
+  for (const path of [
+    `/book/${id}?at=garbage`,
+    `/book/${id}?day=2026-99-99`,
+    `/book/${id}?at=2020-01-01T10:00`,
+    '/doctors?date=abc',
+    '/doctors?date=2026-02-31',
+  ]) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/When would suit you|Find a doctor/);
+  }
+  // A new version was installed while this tab was open: the file of the next screen is gone.
+  await page.goto('/doctors');
+  let failures = 1;
+  await page.route(/Help/, (route) => (failures-- > 0 ? route.abort() : route.continue()));
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Help' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Help', { timeout: 10_000 });
+  // And when it stays unreachable, it says what is going on and offers a way out.
+  await page.route(/Auth|DoctorPage/, (route) => route.abort());
+  await page.goto('/login');
+  await expect(page.getByRole('heading', { name: 'This page could not be loaded' })).toBeVisible({ timeout: 25_000 });
+  await page.unroute(/Auth|DoctorPage/);
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await question(page, 'Sign in');
+  problems.splice(0); // the failures above were on purpose
+});
+
+test('an answer that breaks off half way is a failed load, not a dead screen', async ({ browser }) => {
+  const page = await person(browser);
+  const cut = (route: Route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[{"id":"1","fir' });
+  await page.route(/\/api\/doctors\?/, cut);
+  await page.goto('/doctors?q=a');
+  await expect(page.getByRole('heading', { name: 'No connection' })).toBeVisible({ timeout: 20_000 });
+  await page.unroute(/\/api\/doctors\?/, cut);
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.locator('.doctor').first()).toBeVisible();
 });
 
 test('records stay closed until the patient agrees, and close again', async ({ browser }) => {
@@ -111,7 +221,7 @@ test('a doctor answers requests and paints the week, by mouse and by keyboard', 
   await page.getByRole('button', { name: 'Confirm Rohan Das' }).first().click();
   await expect(page.getByText('Rohan Das has been told: confirmed.')).toBeVisible();
   await page.goto('/practice/schedule');
-  for (let i = 0; i < 4; i += 1) await page.getByRole('button', { name: 'Next week', exact: true }).click(); // beyond the demo times
+  for (let i = 0; i < 4; i += 1) await page.getByRole('button', { name: 'Next week', exact: true }).click(); // beyond the prepared times
   const cell = (col: number, row: number) => page.locator(`[data-cell="${col}-${row}"]`);
   await cell(1, 9).scrollIntoViewIfNeeded();
   const from = (await cell(1, 6).boundingBox())!;
@@ -136,7 +246,7 @@ test('a doctor answers requests and paints the week, by mouse and by keyboard', 
 test('wrong doors, lost sessions and no connection are explained', async ({ browser }) => {
   const page = await person(browser, KAVYA);
   await page.goto('/admin');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Find a doctor who can see you soon');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Find a doctor');
   await page.goto('/visits/not-mine');
   await expect(page.getByText('This visit is not in your account')).toBeVisible();
   await page.goto('/nowhere');
@@ -166,40 +276,70 @@ test('wrong doors, lost sessions and no connection are explained', async ({ brow
   await page.getByLabel('Email').fill(KAVYA);
   await page.getByLabel('Password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Find a doctor who can see you soon');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Find a doctor');
 });
 
 test('a new doctor is checked by an administrator before anyone can book', async ({ browser }) => {
   const doctor = await person(browser);
   const lastName = `Sen${Date.now()}`;
   await doctor.goto('/join/doctor');
-  const fields = {
-    'First name': 'Ira',
-    'Last name': lastName,
+  await doctor.getByRole('button', { name: 'Start' }).click();
+  const fill = async (fields: Record<string, string>) => {
+    for (const [label, value] of Object.entries(fields)) await doctor.getByLabel(label).fill(value);
+    await next(doctor);
+  };
+  await fill({ 'First name': 'Ira', 'Last name': lastName, Phone: '12' });
+  await expect(doctor.locator('.summary')).toContainText(`Dr. Ira ${lastName}`); // the listing builds up while typing
+  await fill({
     Specialty: 'Neurologist',
     Qualifications: 'DM Neurology',
-    'Medical licence number': `T-${lastName}`,
+    'Years of experience': '12',
     'Clinic or hospital': 'Riverbank Clinic',
     City: 'Ranchi',
-    Phone: '+91 98765 43210',
-    Email: `${lastName}@demo.invalid`,
-    Password: 'four quiet green rivers',
-  };
-  for (const [label, value] of Object.entries(fields)) await doctor.getByLabel(label, { exact: false }).first().fill(value);
-  await doctor.getByRole('button', { name: 'Create account' }).click();
-  await doctor.getByRole('button', { name: 'Add a document' }).click();
-  await doctor.getByLabel('Name', { exact: true }).fill('Licence 2026');
-  await doctor.getByLabel('PDF').setInputFiles(pdf);
-  await doctor.getByRole('dialog').getByRole('button', { name: 'Send' }).click();
-  await expect(doctor.getByText('Being checked')).toBeVisible();
+    'Fee per visit': '800',
+  });
+  await fill({ 'Licence number': `T-${lastName}` });
+  await fill({ Email: `${lastName}@example.test`, Password: 'four quiet green rivers' });
+  await question(doctor, 'Who are you?'); // the server found a mistake three questions ago, so that is where it leads
+  await expect(doctor.getByText('This is not a valid phone number.')).toBeVisible();
+  await fill({ Phone: '+91 98765 43210' });
+  await next(doctor);
+  await next(doctor);
+  await fill({ Password: 'four quiet green rivers' });
+  await question(doctor, 'Show that you are a doctor');
+  await doctor
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles({ ...pdf, name: 'Licence 2026.pdf' });
+  await expect(doctor.locator('.paper-done')).toHaveCount(1);
+  await doctor.reload(); // leaving and coming back continues here
+  await expect(doctor.locator('.paper-done')).toHaveCount(1);
+  await doctor
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles({ ...pdf, name: 'MBBS.pdf' });
+  await expect(doctor.locator('.paper-done')).toHaveCount(2);
+  await next(doctor);
+  await doctor
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'me.png', mimeType: 'image/png', buffer: await doctor.locator('.brand svg').screenshot() });
+  await expect(doctor.locator('img.portrait')).toBeVisible();
+  await next(doctor);
+  await question(doctor, `Thank you, Dr. Ira ${lastName}`);
+
   const visitor = await person(browser);
-  await visitor.goto(`/?q=${lastName}`);
+  await visitor.goto(`/doctors?q=${lastName}`);
   await expect(visitor.getByText('Nobody matches that search')).toBeVisible();
 
   const admin = await person(browser, ADMIN);
   const entry = admin.locator('.check', { hasText: lastName });
-  const [file] = await Promise.all([admin.context().waitForEvent('page'), entry.getByRole('link', { name: /Open/ }).click()]);
-  await file.close();
+  const paper = await admin.request.get((await entry.getByRole('link', { name: /Open/ }).first().getAttribute('href'))!);
+  expect(paper.headers()['content-type']).toBe('application/pdf');
+  await entry
+    .getByRole('button', { name: /Accept/ })
+    .first()
+    .click();
+  await expect(admin.getByText('The other documents still need a look.')).toBeVisible();
   await entry.getByRole('button', { name: /Accept/ }).click();
   await expect(admin.getByText(`Dr. Ira ${lastName} is verified and can be booked.`)).toBeVisible();
   await visitor.reload();
@@ -216,7 +356,7 @@ test('a new doctor is checked by an administrator before anyone can book', async
 });
 
 const SCREENS: [string | undefined, string[]][] = [
-  [undefined, ['/', '/login', '/join', '/join/doctor', '/help', '/privacy']],
+  [undefined, ['/', '/doctors', '/login', '/join', '/join/doctor', '/forgot-password', '/help', '/privacy']],
   [KAVYA, ['/visits', '/urgent', '/records', '/records/conditions', '/records/access', '/inbox', '/account']],
   [ANANYA, ['/practice', '/practice/schedule', '/practice/patients', '/practice/profile']],
   [ADMIN, ['/admin', '/admin/people', '/admin/visits', '/admin/log']],
@@ -229,7 +369,8 @@ for (const [name, viewport] of [
     test.setTimeout(180_000);
     for (const [who, paths] of SCREENS) {
       const page = await person(browser, who, { viewport, reducedMotion: 'reduce' });
-      const doctor = who ? [] : [(await page.goto('/'), await page.locator('.doctor h2 a').first().getAttribute('href'))!];
+      const doctor = who ? [] : [(await page.goto('/doctors'), await page.locator('.doctor h2 a').first().getAttribute('href'))!];
+      if (doctor[0]) doctor.push(doctor[0].replace('/doctors/', '/book/'));
       for (const path of [...paths, ...doctor]) {
         await page.goto(path);
         await page.waitForLoadState('networkidle');

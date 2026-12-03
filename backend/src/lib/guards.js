@@ -21,8 +21,8 @@ export const requireRole = (...roles) => (req, res, next) => {
 export function csrfGuard(req, res, next) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
   const origin = req.get('origin');
-  if ((origin && origin !== config.APP_ORIGIN) || req.get('x-requested-with') !== 'medvault') {
-    throw forbidden('Request blocked: it did not come from the MedVault app.');
+  if ((origin && origin !== config.APP_ORIGIN) || req.get('x-requested-with') !== 'ashlar') {
+    throw forbidden('Request blocked: it did not come from the Ashlar app.');
   }
   next();
 }

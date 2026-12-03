@@ -95,9 +95,9 @@ export function visitIcs(
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//MedVault//EN',
+    'PRODID:-//Ashlar//EN',
     'BEGIN:VEVENT',
-    `UID:${v.id}@medvault`,
+    `UID:${v.id}@ashlar`,
     `DTSTAMP:${compact(stamp)}`,
     `DTSTART:${compact(start)}`,
     `DTEND:${compact(start + v.minutes * 60_000)}`,
