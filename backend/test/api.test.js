@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
-import { ORIGIN, PASSWORD, PDF, createAdmin, day, db, form, signUp, startServer } from './helpers.js';
+import { ORIGIN, PASSWORD, PDF, createAdmin, day, db, form, readStored, signUp, startServer } from './helpers.js';
 
 let app; let alice; let mallory; let doc; let otherDoc; let admin;
 const book = (patient, doctor, at) => patient.post('/appointments/book', { doctorId: doctor.user.doctorId, appointmentDateTime: at, reason: 'Checkup' });
@@ -215,8 +216,8 @@ describe('medical data', () => {
     // encrypted at rest: neither the file nor the number is readable in storage
     const row = await db.one('SELECT file_url, aadhaar_number FROM medical_records WHERE record_id = ?', [upload.body.recordId]);
     assert.ok(row.aadhaar_number.startsWith('enc:v1:'));
-    const onDisk = await fs.readFile(path.join(process.env.UPLOAD_DIR, row.file_url));
-    assert.ok(!onDisk.includes(PDF));
+    const atRest = await readStored(row.file_url);
+    assert.ok(atRest.length > PDF.length && !atRest.includes(PDF));
     const fileUrl = upload.body.fileUrl.replace('/api', '');
 
     // no visit: the doctor can neither read nor even ask
@@ -267,8 +268,17 @@ describe('medical data', () => {
     assert.equal((await alice.post(`/records/uploads/${id}`, form(fields, null))).status, 400);
     assert.equal((await alice.post(`/records/uploads/${id}`, form(fields, Buffer.concat([PDF, Buffer.alloc(11 * 1024 * 1024)])))).status, 413);
     assert.equal((await mallory.post(`/records/uploads/${id}`, form(fields))).status, 403);
-    const stored = await fs.readdir(path.join(process.env.UPLOAD_DIR, 'records'));
-    assert.ok(stored.every((name) => /^[0-9a-f-]{36}\.(pdf|jpg)$/.test(name)));
+    const stored = (await db.query('SELECT file_url FROM medical_records WHERE file_url IS NOT NULL AND patient_id = ?', [id])).map((r) => r.file_url);
+    assert.ok(stored.every((name) => /^records\/[0-9a-f-]{36}\.(pdf|jpg)$/.test(name)));
+
+    // a big document comes back exactly as it was, and is really gone once deleted
+    const big = Buffer.concat([PDF, crypto.randomBytes(9 * 1024 * 1024)]);
+    const { body } = await alice.post(`/records/uploads/${id}`, form(fields, big));
+    const res = await fetch(`${app.base}${body.fileUrl}`, { headers: { cookie: alice.cookie } });
+    assert.ok(Buffer.from(await res.arrayBuffer()).equals(big));
+    const { file_url: name } = await db.one('SELECT file_url FROM medical_records WHERE record_id = ?', [body.recordId]);
+    assert.equal((await alice.del(`/records/${body.recordId}`)).status, 204);
+    assert.equal(await readStored(name), null);
   });
 
   test('prescriptions come only from the treating doctor, under their own name', async () => {

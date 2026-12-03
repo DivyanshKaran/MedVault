@@ -68,6 +68,20 @@ export function useNow() {
   return { now, today: dayOf(now), utcOffset };
 }
 
+/** True once something has been going on for longer than `ms`. */
+export function useSlow(active: boolean, ms: number) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!active) return;
+    const timer = setTimeout(() => setSlow(true), ms);
+    return () => {
+      clearTimeout(timer);
+      setSlow(false);
+    };
+  }, [active, ms]);
+  return active && slow;
+}
+
 const subscribe = (changed: () => void) => {
   window.addEventListener('online', changed);
   window.addEventListener('offline', changed);

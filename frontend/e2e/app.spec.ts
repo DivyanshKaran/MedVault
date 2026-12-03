@@ -118,6 +118,21 @@ test('whoever asks for less motion gets none, and still sees everything', async 
   await expect(page.locator('.flow-step')).toHaveCSS('opacity', '1');
 });
 
+test('a server that is still starting is explained, and the first page is there anyway', async ({ browser }) => {
+  const page = await person(browser);
+  const late = async (route: Route) => {
+    await new Promise((resolve) => setTimeout(resolve, 8000));
+    await route.continue();
+  };
+  await page.route('**/api/**', late);
+  await page.goto('/');
+  await expect(page.locator('.hero h1')).toBeVisible({ timeout: 4000 });
+  await expect(page.getByText('Still connecting.')).toBeVisible({ timeout: 7000 });
+  await expect(page.locator('.board a').first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('Still connecting.')).toBeHidden({ timeout: 15_000 });
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
 test('a time that somebody else takes in the meantime is explained, not lost', async ({ browser }) => {
   const [slow, fast] = [await person(browser, KAVYA), await person(browser, 'nisha.verma@example.test')];
   await slow.goto('/doctors?city=Pune');

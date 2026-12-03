@@ -87,6 +87,8 @@ case "${1:-start}" in
     prepare
     say "Backend tests"
     (cd backend && export DB_NAME=ashlar_test && npm run --silent migrate && node --env-file=.env --test test/*.test.js)
+    say "Backend tests, with documents kept in the database"
+    (cd backend && export DB_NAME=ashlar_test FILE_STORE=database && node --env-file=.env --test test/*.test.js)
     say "Frontend: types, lint, unit tests, production build"
     (cd frontend && npm run --silent lint && npm test --silent && npm run --silent build)
     (cd frontend && npx playwright install firefox >/dev/null)

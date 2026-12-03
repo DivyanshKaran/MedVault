@@ -26,6 +26,7 @@ const schema = z.object({
     return z.NEVER;
   }),
   REQUIRE_ADMIN_2FA: bool.optional(),
+  FILE_STORE: z.enum(['disk', 'database']).default('disk'),
   UPLOAD_DIR: z.string().default('./data/uploads'),
   LEGACY_UPLOAD_DIRS: z.string().default(''),
   SESSION_IDLE_MINUTES: z.coerce.number().positive().default(30),
@@ -43,7 +44,7 @@ const schema = z.object({
   if (!env.DB_PASSWORD) ctx.addIssue({ code: 'custom', path: ['DB_PASSWORD'], message: 'is required in production' });
   if (env.ORIGIN_SECRET.length < 32) ctx.addIssue({ code: 'custom', path: ['ORIGIN_SECRET'], message: 'of at least 32 characters is required in production' });
   if (!env.DATA_ENCRYPTION_KEY) ctx.addIssue({ code: 'custom', path: ['DATA_ENCRYPTION_KEY'], message: 'is required in production' });
-  if (env.DB_USER === 'root') ctx.addIssue({ code: 'custom', path: ['DB_USER'], message: 'must not be root in production' });
+  if (/(^|\.)root$/.test(env.DB_USER)) ctx.addIssue({ code: 'custom', path: ['DB_USER'], message: 'must not be root in production' });
 });
 
 const parsed = schema.safeParse(process.env);

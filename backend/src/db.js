@@ -14,12 +14,19 @@ export const connectionOptions = {
   // Any other database has to use DB_SSL.
   allowPublicKeyRetrieval: ['127.0.0.1', 'localhost', '::1'].includes(config.DB_HOST) || config.DB_HOST.endsWith('.railway.internal')
     || (process.env.RENDER === 'true' && !config.DB_HOST.includes('.')),
-  ssl: config.DB_SSL ? { minVersion: 'TLSv1.2' } : undefined,
+  // verifyIdentity: without it any valid certificate would do, also one issued for somebody else's server.
+  ssl: config.DB_SSL ? { minVersion: 'TLSv1.2', verifyIdentity: true } : undefined,
 };
 
-const pool = mysql.createPool({ ...connectionOptions, connectionLimit: 10 });
-// Makes NOW()/CURDATE() agree with the wall-clock appointment times.
-pool.pool.on('connection', (conn) => conn.query(`SET time_zone = '${config.APP_UTC_OFFSET}'`));
+// Hosted databases close idle connections after a few minutes, so ours are closed first.
+const pool = mysql.createPool({ ...connectionOptions, connectionLimit: 10, maxIdle: 5, idleTimeout: 60_000 });
+pool.pool.on('connection', (conn) => {
+  // Makes NOW()/CURDATE() agree with the wall-clock appointment times.
+  conn.query(`SET time_zone = '${config.APP_UTC_OFFSET}'`);
+  // Whoever waited for a lock has to see what the one before wrote. With the default level, TiDB shows a transaction
+  // the data from before it waited, and the same time could be booked twice.
+  conn.query('SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED');
+});
 
 const wrap = (executor) => ({
   /** Always a server-side prepared statement: values never become SQL text. */

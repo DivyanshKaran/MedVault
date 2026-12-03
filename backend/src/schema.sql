@@ -162,6 +162,14 @@ CREATE TABLE IF NOT EXISTS password_resets (
   KEY idx_resets_user (user_id)
 );
 
+-- Documents, encrypted, when FILE_STORE=database. In parts, because hosted databases limit the size of a row.
+CREATE TABLE IF NOT EXISTS stored_files (
+  name VARCHAR(80) CHARACTER SET ascii NOT NULL,
+  part INT NOT NULL,
+  data MEDIUMBLOB NOT NULL,
+  PRIMARY KEY (name, part)
+);
+
 CREATE TABLE IF NOT EXISTS audit_logs (
   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
   user_id VARCHAR(36), role VARCHAR(20),

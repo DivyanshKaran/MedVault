@@ -10,16 +10,17 @@ import {
   ListChecks,
   MagnifyingGlass,
   ScrollIcon,
+  HourglassMedium,
   UserCircle,
   UsersThree,
   WifiSlash,
   type Icon,
 } from '@phosphor-icons/react';
-import { useQuery } from '@tanstack/react-query';
+import { useIsFetching, useIsMutating, useQuery } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router';
 import { api } from '../lib/api.ts';
-import { homeFor, useAuthActions, useMe, useOnline, useSessionExpiry } from '../lib/session.tsx';
+import { homeFor, useAuthActions, useMe, useOnline, useSessionExpiry, useSlow } from '../lib/session.tsx';
 import type { Notification, Role, User } from '../lib/types.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Brand } from '../ui/Brand.tsx';
@@ -128,6 +129,7 @@ function Menu({ user }: { user: User | null | undefined }) {
 /** Everything that must be there on every screen, whatever its layout. */
 export function Frame() {
   const online = useOnline();
+  const waking = useSlow(useIsFetching() + useIsMutating() > 0, 5000);
   const location = useLocation();
   const navigate = useNavigate();
   const { expired, dismiss } = useSessionExpiry();
@@ -140,6 +142,12 @@ export function Frame() {
         <p className="banner banner-dark" role="status">
           <WifiSlash size={18} aria-hidden="true" /> You are offline. What you see may be out of date, and nothing can be sent
           until you reconnect.
+        </p>
+      )}
+      {online && waking && (
+        <p className="banner banner-dark" role="status">
+          <HourglassMedium size={18} aria-hidden="true" /> Still connecting. After a quiet time the server needs up to a minute to
+          start. Nothing is lost, and you do not have to press again.
         </p>
       )}
       <Outlet />

@@ -13,7 +13,7 @@ import { Page } from './layout/Page.tsx';
 import { Frame, Shell } from './layout/Shell.tsx';
 import { ApiError } from './lib/api.ts';
 import { fetchPart, part, PartUnavailable, serverAnswers } from './lib/part.tsx';
-import { homeFor, useMe } from './lib/session.tsx';
+import { homeFor, useMe, useSlow } from './lib/session.tsx';
 import type { Role } from './lib/types.ts';
 import { Landing } from './pages/public/Landing.tsx';
 import { NotFound } from './pages/public/NotFound.tsx';
@@ -75,7 +75,9 @@ const MustProtect = () => (
 /** A visitor gets the landing page. Whoever is signed in goes to their work. */
 function Home() {
   const me = useMe();
-  if (me.isPending) return <div className="page" />;
+  const waited = useSlow(me.isPending, 1200);
+  // A server that is just starting must not mean a blank page: visitors can read this one without it.
+  if (me.isPending && !waited) return <div className="page" />;
   return me.data ? <Navigate to={homeFor(me.data)} replace /> : <Landing />;
 }
 

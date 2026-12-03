@@ -14,6 +14,7 @@ process.env.LEGACY_UPLOAD_DIRS = path.join(process.env.UPLOAD_DIR, 'legacy');
 
 const { createApp } = await import('../src/app.js');
 export const { db } = await import('../src/db.js');
+export const { readStored } = await import('../src/lib/files.js');
 export const ORIGIN = 'http://localhost:5173';
 export const PASSWORD = 'correct-horse-battery';
 

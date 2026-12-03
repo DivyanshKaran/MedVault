@@ -79,6 +79,29 @@ Ashlar needs MySQL. Render's managed database is Postgres, which does not work, 
 
 Sample people: open the backend service's **Shell** and run `npm run sample-people`. They are listed like real doctors, so run `npm run sample-people -- --remove` before real patients use the site.
 
+### Free: Render, TiDB Cloud and Vercel
+
+For showing the app, not for real patients' records. Render's own free database is deleted after 30 days, and free servers lose their files at every restart, so the data and the documents live in [TiDB Cloud Starter](https://docs.pingcap.com/tidbcloud/select-cluster-tier/) (MySQL-compatible, 5 GB free). The backend tests pass on TiDB 8.5.
+
+1. **TiDB Cloud**: create a Starter instance (MySQL-compatible) near your Render region, leave the spending limit at 0, press Connect and generate a password. Note the host and the user, like `4Fxy12ab.root`.
+2. **Render**: New, Web Service, this repository, Root Directory `backend`, Docker, instance type Free, health check `/api/health`. Variables:
+
+| Variable | Value |
+| --- | --- |
+| `APP_ORIGIN`, `ORIGIN_SECRET`, `DATA_ENCRYPTION_KEY` | as above |
+| `DB_HOST`, `DB_PORT`, `DB_NAME` | the TiDB host, `4000`, `ashlar` |
+| `DB_SSL` | `true` |
+| `DB_ADMIN_USER`, `DB_ADMIN_PASSWORD` | `4Fxy12ab.root` and its password |
+| `DB_USER` | `4Fxy12ab.ashlar`: the same prefix, then `ashlar` |
+| `DB_PASSWORD` | new, with small and capital letters, digits and a symbol: `echo "$(openssl rand -hex 20)Aa1!"` |
+| `FILE_STORE` | `database` |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | your administrator |
+
+3. **Vercel**: as above.
+4. **Sample people**: free servers have no shell, so run the script on your computer. Put `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_SSL`, `DB_USER`, `DB_PASSWORD` and `SAMPLE_PASSWORD` in `backend/.env.cloud` (git ignores it), then `cd backend && node --env-file=.env.cloud scripts/sample-people.js`.
+
+What free means: the server sleeps after 15 quiet minutes and takes about a minute to wake (the app says so), email needs `RESEND_API_KEY` because SMTP is blocked, and backups are kept for one day.
+
 ### 3. First administrator and check
 
 Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` on the backend service and deploy. Once you can sign in, delete `ADMIN_PASSWORD` there. Or run `npm run create-admin` in the service's shell.
